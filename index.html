@@ -467,10 +467,18 @@ if (location.hash === '#receive' && window.opener) {     // 받는 쪽: 같은 �
 $('pick').onchange = e => { const f = e.target.files[0]; e.target.value = ''; closePanels(); if (f) openFile(f); };
 $('fileBtn').onclick = () => { const s = $('files'); const open = s.classList.contains('hidden'); closePanels(); if (open) { s.classList.remove('hidden'); saved(); } };
 if (window.isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => 0);
+async function takeShared() {          // Android 공유 메뉴로 받은 파일 열기
+  if (!/[?&]shared=1/.test(location.search) || !window.caches) return;
+  history.replaceState(null, '', location.pathname);
+  const c = await caches.open('shared'), r = await c.match('latest'); if (!r) return;
+  const name = decodeURIComponent(r.headers.get('x-name') || 'shared.stl'); const b = await r.blob(); await c.delete('latest');
+  openFile(new File([b], name));
+}
 
 setFollow(true);
 requestAnimationFrame(draw);
 loadScene(true).then(() => { linked = true; acts(); poll(); }).catch(e => {
+  takeShared();
   live = false; mode(); const h = $('hint');
   if (location.pathname.includes('/v/')) { h.textContent = '컴퓨터에 연결되지 않았어요.\n컴퓨터에서 휴대폰 보기가 켜져 있는지, 같은 Wi-Fi인지 확인하세요.\n위의 「파일」에서 보관함을 열 수도 있어요.'; h.style.whiteSpace = 'pre-line'; }
   else { h.classList.add('guide'); h.innerHTML = `<h2>치과 3D 뷰어</h2>
