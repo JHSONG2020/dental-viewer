@@ -41,6 +41,7 @@ button.main { background: var(--main); color: white; border-color: var(--main); 
 .row button { min-height: 34px; padding: 4px 10px; }
 .msg { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 66px); transform: translateX(-50%); max-width: 90%;
   padding: 10px 16px; border-radius: 12px; background: rgba(15,58,44,.92); color: white; font-size: 14px; text-align: center; }
+.orient { position: fixed; right: auto; bottom: auto; background: transparent !important; left: 10px; top: calc(env(safe-area-inset-top) + 66px); width: 92px; height: 150px; touch-action: none; }
 .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 2px 12px; }
 .row .when { color: var(--sub); font-size: 12px; }
 @media (max-width: 430px) { .bar .title { display: none; } .bar { justify-content: flex-end; } .bar button { padding: 8px 9px; } }
@@ -62,6 +63,7 @@ button.main { background: var(--main); color: white; border-color: var(--main); 
   <button id="listBtn">목록</button>
   <button id="fileBtn">파일</button>
 </div>
+<canvas class="orient" id="orient" title="면을 누르면 그 방향에서 봐요"></canvas>
 <div class="views hidden" id="views"></div>
 <div class="sheet hidden" id="sheet"><h3>객체 목록</h3><div id="rows"></div></div>
 <div class="sheet hidden" id="files"><h3>파일과 보관함</h3><div class="acts" id="acts"></div><div id="saved"></div></div>
@@ -223,8 +225,39 @@ function fit() { const b = bounds(); if (!b) return; const c = mul(add(b[0], b[1
 function resize() { const k = Math.min(window.devicePixelRatio || 1, 2); const w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; dirty = true; } }
 
+// ---------------------------------------------------------------- 시점 상자와 좌표축
+const FACES = [['Front', [0, 0, 1]], ['Back', [0, 0, -1]], ['Right', [1, 0, 0]], ['Left', [-1, 0, 0]], ['Top', [0, 1, 0]], ['Bottom', [0, -1, 0]]];
+const ori = $('orient'), og = ori.getContext('2d'); let faceHit = [];
+function drawOrient() {
+  const k = Math.min(window.devicePixelRatio || 1, 3), W = ori.clientWidth, H = ori.clientHeight;
+  if (ori.width !== W * k) { ori.width = W * k; ori.height = H * k; }
+  og.setTransform(k, 0, 0, k, 0, 0); og.clearRect(0, 0, W, H);
+  const [x, y, z] = basis(), P = p => [dot(p, x), -dot(p, y), dot(p, z)];
+  const cx = W / 2, cy = 46, r = 25; faceHit = [];
+  const faces = FACES.map(([name, n]) => { const a = Math.abs(n[0]) ? [0, 1, 0] : [1, 0, 0], b = cross(n, a);
+    const pts = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([u, v]) => P(add(n, add(mul(a, u), mul(b, v)))));
+    return { name, n, pts, d: dot(n, z) }; }).filter(f => f.d > 0.02).sort((a, b) => a.d - b.d);
+  for (const f of faces) {
+    og.beginPath(); f.pts.forEach(([u, v], i) => (i ? og.lineTo : og.moveTo).call(og, cx + u * r, cy + v * r)); og.closePath();
+    og.fillStyle = `rgba(255,255,255,${0.55 + 0.4 * f.d})`; og.fill(); og.strokeStyle = '#7f9488'; og.lineWidth = 1; og.stroke();
+    const c = P(f.n); if (f.d > 0.25) { og.save(); og.fillStyle = '#13201a'; og.font = `600 ${Math.round(8 + 3 * f.d)}px -apple-system, "Segoe UI", sans-serif`;
+      og.textAlign = 'center'; og.textBaseline = 'middle'; og.globalAlpha = Math.min(1, f.d * 1.4); og.fillText(f.name.toUpperCase(), cx + c[0] * r, cy + c[1] * r); og.restore(); }
+    faceHit.push({ name: f.name, path: f.pts.map(([u, v]) => [cx + u * r, cy + v * r]) });
+  }
+  const ax = W / 2, ay = 118, L = 22;                    // 좌표축: X 빨강, Y 초록, Z 파랑
+  const axes = [['X', [1, 0, 0], '#d64545'], ['Y', [0, 1, 0], '#2f9e5b'], ['Z', [0, 0, 1], '#3b6fd4']].map(([t, v, c]) => ({ t, c, p: P(v) })).sort((a, b) => a.p[2] - b.p[2]);
+  for (const a of axes) { og.strokeStyle = a.c; og.lineWidth = 2.5; og.beginPath(); og.moveTo(ax, ay); og.lineTo(ax + a.p[0] * L, ay + a.p[1] * L); og.stroke();
+    og.fillStyle = a.c; og.font = '700 11px -apple-system, "Segoe UI", sans-serif'; og.textAlign = 'center'; og.textBaseline = 'middle'; og.fillText(a.t, ax + a.p[0] * (L + 8), ay + a.p[1] * (L + 8)); }
+}
+function inside(pt, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+  const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c; } return c; }
+function lookFrom(name) { const v = (scene.views && scene.views[name]) || VIEWS_DEFAULT[name]; if (!v) return;
+  touched(); const r = len(sub(cam.pos, cam.focal)); cam.pos = add(cam.focal, mul(v.d, r)); cam.up = v.up.slice(); fit(); }
+ori.addEventListener('pointerdown', e => { e.preventDefault(); const b = ori.getBoundingClientRect(), pt = [e.clientX - b.left, e.clientY - b.top];
+  for (let i = faceHit.length - 1; i >= 0; i--) if (inside(pt, faceHit[i].path)) { lookFrom(faceHit[i].name); return; } });
+
 function draw() {
-  requestAnimationFrame(draw); resize(); if (!dirty) return; dirty = false;
+  requestAnimationFrame(draw); resize(); if (!dirty) return; dirty = false; drawOrient();
   gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   const b = bounds(); const dist = len(sub(cam.pos, cam.focal));
@@ -284,7 +317,7 @@ const VIEW_KO = { Front: '앞', Back: '뒤', Left: '왼쪽', Right: '오른쪽',
 function views() {
   const box = $('views'); if (box.childElementCount) return;
   for (const [k, v] of Object.entries(scene.views || {})) { const b = document.createElement('button'); b.textContent = VIEW_KO[k] || k;
-    b.onclick = () => { touched(); const r = len(sub(cam.pos, cam.focal)); cam.pos = add(cam.focal, mul(v.d, r)); cam.up = v.up.slice(); fit(); }; box.appendChild(b); }
+    b.onclick = () => lookFrom(k); box.appendChild(b); }
 }
 function hex(c) { return '#' + c.map(x => Math.round(Math.min(1, Math.max(0, x)) * 255).toString(16).padStart(2, '0')).join(''); }
 function rows() {
