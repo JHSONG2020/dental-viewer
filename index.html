@@ -297,7 +297,7 @@ function rows() {
 function clearAll() { for (const m of meshes.values()) drop(m); meshes.clear(); local.clear(); scene = { objects: [], views: {} }; ver = -1; }
 function mode() {
   $('follow').classList.toggle('hidden', !live);
-  $('title').textContent = live ? (scene.title || '치과 뷰어') : (scene.title || '치과 뷰어 (보관함)');
+  $('title').textContent = scene.title || '치과 뷰어';
   acts(); dirty = true;
 }
 async function gunzip(u8) {
@@ -382,7 +382,7 @@ if (window.isSecureContext && 'serviceWorker' in navigator) navigator.serviceWor
 setFollow(true);
 requestAnimationFrame(draw);
 loadScene(true).then(() => { linked = true; acts(); poll(); }).catch(e => {
-  live = false; mode(); $('hint').textContent = '컴퓨터에 연결되지 않았어요.\n위의 「파일」에서 보관함이나 파일을 여세요.'; $('hint').style.whiteSpace = 'pre-line';
+  live = false; mode(); $('hint').textContent = location.pathname.includes('/v/') ? '컴퓨터에 연결되지 않았어요.\n위의 「파일」에서 보관함이나 파일을 여세요.' : '위의 「파일」을 눌러\n보관함의 장면이나 .dmv·STL 파일을 여세요.\n파일은 이 휴대폰 안에서만 열려요.'; $('hint').style.whiteSpace = 'pre-line';
 });
 </script>
 </body>
