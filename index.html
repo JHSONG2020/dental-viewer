@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="치과 뷰어">
+<meta name="theme-color" content="#1f6b4e">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<title>치과 뷰어</title>
+<style>
+:root { --main: #1f6b4e; --soft: #e3f1ea; --ink: #13201a; --sub: #4f6158; --line: #d6e0da; --glass: rgba(255,255,255,.82); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #eef2ef; color: var(--ink);
+  font-family: -apple-system, "SF Pro Text", "Segoe UI", Roboto, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; font-size: 15px; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block;
+  background: linear-gradient(#f6f8f7, #e4ebe7); }
+.bar { position: fixed; left: 10px; right: 10px; top: calc(env(safe-area-inset-top) + 8px); display: flex; gap: 6px; align-items: center;
+  padding: 6px; border-radius: 14px; background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 2px 12px rgba(20,50,35,.10); }
+.bar .title { flex: 1; font-weight: 600; padding-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button { font: inherit; color: var(--ink); background: white; border: 1px solid #b9c8bf; border-radius: 10px; padding: 8px 11px; min-height: 38px; }
+button:active { background: var(--soft); }
+button.on { background: var(--soft); border-color: var(--main); color: #17563e; font-weight: 600; }
+button.main { background: var(--main); color: white; border-color: var(--main); font-weight: 600; }
+.views { position: fixed; right: 10px; top: calc(env(safe-area-inset-top) + 66px); display: grid; grid-template-columns: repeat(2, 64px); gap: 6px;
+  padding: 6px; border-radius: 14px; background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.views button { padding: 6px 4px; min-height: 34px; font-size: 13px; }
+.hidden { display: none !important; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 55%; overflow: auto; padding: 14px 14px calc(env(safe-area-inset-bottom) + 14px);
+  border-radius: 18px 18px 0 0; background: rgba(255,255,255,.94); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 -4px 20px rgba(20,50,35,.15); }
+.sheet h3 { margin: 2px 4px 10px; font-size: 16px; }
+.row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-top: 1px solid var(--line); }
+.row .dot { width: 12px; height: 12px; border-radius: 6px; flex: none; }
+.row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row input[type=range] { width: 34%; accent-color: var(--main); }
+.row button { min-height: 34px; padding: 4px 10px; }
+.msg { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 66px); transform: translateX(-50%); max-width: 90%;
+  padding: 10px 16px; border-radius: 12px; background: rgba(15,58,44,.92); color: white; font-size: 14px; text-align: center; }
+.acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 2px 12px; }
+.row .when { color: var(--sub); font-size: 12px; }
+@media (max-width: 430px) { .bar .title { display: none; } .bar { justify-content: flex-end; } .bar button { padding: 8px 9px; } }
+.hint { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); color: var(--sub); text-align: center; line-height: 1.6; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="bar">
+  <div class="title" id="title">치과 뷰어</div>
+  <button id="follow" title="컴퓨터 화면의 시점을 따라가요">따라 보기</button>
+  <button id="fit">전체</button>
+  <button id="viewsBtn">시점</button>
+  <button id="listBtn">목록</button>
+  <button id="fileBtn">파일</button>
+</div>
+<div class="views hidden" id="views"></div>
+<div class="sheet hidden" id="sheet"><h3>객체 목록</h3><div id="rows"></div></div>
+<div class="sheet hidden" id="files"><h3>파일과 보관함</h3><div class="acts" id="acts"></div><div id="saved"></div></div>
+<input type="file" id="pick" accept=".dmv,.stl" class="hidden">
+<div class="hint" id="hint">컴퓨터에서 모델을 받는 중이에요…</div>
+<div class="msg hidden" id="msg"></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const canvas = $('c');
+const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false });
+if (!gl) { $('hint').textContent = '이 브라우저는 3D 화면(WebGL2)을 지원하지 않아요.'; throw new Error('no webgl2'); }
+
+// ---------------------------------------------------------------- 셰이더
+const VS = `#version 300 es
+in vec3 p; in vec3 n; in vec3 c;
+uniform mat4 model, view, proj; uniform mat3 nmat; uniform vec3 base; uniform float useC;
+out vec3 vn; out vec3 vc; out vec3 vp;
+void main() { vec4 w = view * model * vec4(p, 1.0); vp = w.xyz; vn = nmat * n; vc = mix(base, c, useC); gl_Position = proj * w; }`;
+const FS = `#version 300 es
+precision highp float;
+in vec3 vn; in vec3 vc; in vec3 vp; uniform float alpha; out vec4 o;
+void main() {
+  vec3 N = normalize(vn); vec3 V = normalize(-vp); if (dot(N, V) < 0.0) N = -N;
+  vec3 L = normalize(V + vec3(0.25, 0.35, 0.0));
+  float d = max(dot(N, L), 0.0); float s = pow(max(dot(N, normalize(L + V)), 0.0), 40.0);
+  vec3 col = vc * (0.30 + 0.72 * d) + vec3(0.16) * s;
+  o = vec4(col, alpha);
+}`;
+function shader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+gl.bindAttribLocation(prog, 0, 'p'); gl.bindAttribLocation(prog, 1, 'n'); gl.bindAttribLocation(prog, 2, 'c');
+gl.linkProgram(prog); gl.useProgram(prog);
+const U = {}; for (const k of ['model', 'view', 'proj', 'nmat', 'base', 'useC', 'alpha']) U[k] = gl.getUniformLocation(prog, k);
+
+// ---------------------------------------------------------------- 벡터
+const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]], add = (a, b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
+const mul = (a, k) => [a[0]*k, a[1]*k, a[2]*k], dot = (a, b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const len = a => Math.hypot(a[0], a[1], a[2]), norm = a => mul(a, 1 / (len(a) || 1));
+function rot(v, axis, ang) { const k = norm(axis), c = Math.cos(ang), s = Math.sin(ang);
+  return add(add(mul(v, c), mul(cross(k, v), s)), mul(k, dot(k, v) * (1 - c))); }
+function lookAt(e, f, u) { const z = norm(sub(e, f)), x = norm(cross(u, z)), y = cross(z, x);
+  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1]; }
+function mmul(a, b) { const o = new Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+  let s = 0; for (let k = 0; k < 4; k++) s += a[k*4+j] * b[i*4+k]; o[i*4+j] = s; } return o; }
+function xform(M, p) { return [M[0]*p[0]+M[4]*p[1]+M[8]*p[2]+M[12], M[1]*p[0]+M[5]*p[1]+M[9]*p[2]+M[13], M[2]*p[0]+M[6]*p[1]+M[10]*p[2]+M[14]]; }
+function normalMat(M) { // 위 3x3의 역전치
+  const a = M[0], b = M[1], c = M[2], d = M[4], e = M[5], f = M[6], g = M[8], h = M[9], i = M[10];
+  const A = e*i - f*h, B = -(d*i - f*g), C = d*h - e*g, det = a*A + b*B + c*C || 1;
+  return [A/det, B/det, C/det, -(b*i - c*h)/det, (a*i - c*g)/det, -(a*h - b*g)/det, (b*f - c*e)/det, -(a*f - c*d)/det, (a*e - b*d)/det]; }
+
+// ---------------------------------------------------------------- 상태
+const base = location.pathname.replace(/[^/]*$/, '');
+let scene = { objects: [], views: {} }, ver = -1, follow = true, pcCam = null, dirty = true, live = false, linked = false;
+const meshes = new Map();          // gid -> {vao, count, lo, hi, colors}
+const local = new Map();           // id -> {visible, opacity} 휴대폰에서만 바꾼 것
+const cam = { pos: [0, 0, 100], focal: [0, 0, 0], up: [0, 1, 0], angle: 30 };
+
+function say(t, ms = 2500) { const m = $('msg'); m.textContent = t; m.classList.remove('hidden'); clearTimeout(say.t); if (ms) say.t = setTimeout(() => m.classList.add('hidden'), ms); }
+function setFollow(on) { follow = on; $('follow').classList.toggle('on', on); if (on && pcCam) { applyCam(pcCam); } }
+function applyCam(c) {   // 컴퓨터 화면이 더 넓으면 그 가로 폭이 휴대폰에 다 들어오게 물러난다
+  const me = canvas.clientWidth / Math.max(canvas.clientHeight, 1), d0 = len(sub(c.pos, c.focal)) || 1;
+  let k = Math.max(1, (c.aspect || me) / me);
+  const b = bounds();                     // 다만 모델 전체가 가로로 들어오는 데 필요한 만큼만 물러난다
+  if (b) { const r = len(sub(b[1], b[0])) / 2, need = r / (Math.tan((c.angle || 30) * Math.PI / 360) * Math.min(me, 1)) * 1.02; k = Math.min(k, Math.max(1, need / d0)); }
+  cam.focal = c.focal.slice(); cam.pos = add(cam.focal, mul(sub(c.pos, c.focal), k)); cam.up = c.up.slice(); cam.angle = c.angle || 30; dirty = true; }
+window.addEventListener('resize', () => { if (follow && pcCam) applyCam(pcCam); });
+
+// ---------------------------------------------------------------- 메시 받기
+async function getMesh(gid) {
+  const r = await fetch(base + 'api/mesh/' + gid); if (!r.ok) throw new Error('mesh ' + r.status);
+  return buildMesh(await r.arrayBuffer(), 0);
+}
+function buildMesh(buf, at) {          // 머리(4개 uint32) + 점 + 삼각형 + 색
+  const h = new Uint32Array(buf, at, 4); const nv = h[1], nf = h[2], hasC = h[3];
+  let o = at + 16; const P = new Float32Array(buf, o, nv * 3); o += nv * 12; const F = new Uint32Array(buf, o, nf * 3); o += nf * 12;
+  const C = hasC ? new Uint8Array(buf, o, nv * 3) : null;
+  const N = new Float32Array(nv * 3);
+  for (let t = 0; t < nf * 3; t += 3) {
+    const a = F[t]*3, b = F[t+1]*3, c = F[t+2]*3;
+    const ux = P[b]-P[a], uy = P[b+1]-P[a+1], uz = P[b+2]-P[a+2], vx = P[c]-P[a], vy = P[c+1]-P[a+1], vz = P[c+2]-P[a+2];
+    const nx = uy*vz - uz*vy, ny = uz*vx - ux*vz, nz = ux*vy - uy*vx;
+    N[a] += nx; N[a+1] += ny; N[a+2] += nz; N[b] += nx; N[b+1] += ny; N[b+2] += nz; N[c] += nx; N[c+1] += ny; N[c+2] += nz;
+  }
+  let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < nv * 3; i += 3) for (let k = 0; k < 3; k++) { const x = P[i+k]; if (x < lo[k]) lo[k] = x; if (x > hi[k]) hi[k] = x; }
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const put = (loc, data, size, type, normalized) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, type, normalized, 0, 0); return b; };
+  const bufs = [put(0, P, 3, gl.FLOAT, false), put(1, N, 3, gl.FLOAT, false)];
+  if (C) bufs.push(put(2, C, 3, gl.UNSIGNED_BYTE, true)); else gl.vertexAttrib3f(2, 1, 1, 1);
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, F, gl.STATIC_DRAW);
+  gl.bindVertexArray(null); bufs.push(ib);
+  return { vao, bufs, count: nf * 3, lo, hi, colors: !!C };
+}
+function meshFrom(P, F) {              // 점과 삼각형 -> buildMesh가 읽는 모양
+  const buf = new ArrayBuffer(16 + P.length * 4 + F.length * 4); new Uint32Array(buf, 0, 4).set([0x4D455348, P.length / 3, F.length / 3, 0]);
+  new Float32Array(buf, 16, P.length).set(P); new Uint32Array(buf, 16 + P.length * 4, F.length).set(F); return buildMesh(buf, 0);
+}
+function drop(m) { gl.deleteVertexArray(m.vao); for (const b of m.bufs) gl.deleteBuffer(b); }
+
+async function loadScene(fitAfter) {
+  const r = await fetch(base + 'api/scene', { cache: 'no-store' }); if (!r.ok) throw new Error('scene ' + r.status);
+  const s = await r.json(); if (!live) { clearAll(); live = true; mode(); }
+  $('title').textContent = s.title || '치과 뷰어';
+  const need = s.objects.filter(o => !meshes.has(o.gid));
+  let k = 0;
+  for (const o of need) {
+    $('hint').textContent = `모델 받는 중… ${++k} / ${need.length}`; $('hint').classList.remove('hidden');
+    meshes.set(o.gid, await getMesh(o.gid));
+  }
+  const keep = new Set(s.objects.map(o => o.gid));
+  for (const [g, m] of meshes) if (!keep.has(g)) { drop(m); meshes.delete(g); }
+  scene = s; ver = s.ver; pcCam = s.cam;
+  $('hint').classList.toggle('hidden', s.objects.length > 0);
+  if (!s.objects.length) $('hint').textContent = '컴퓨터 화면에 보이는 모델이 없어요.';
+  if (follow && pcCam) applyCam(pcCam); else if (fitAfter) fit();
+  rows(); views(); dirty = true;
+}
+
+async function poll() {
+  if (!live) { poll.on = false; return; }
+  poll.on = true;
+  try {
+    const r = await fetch(base + 'api/state', { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    const s = await r.json(); poll.bad = 0; $('msg').classList.contains('lost') && ($('msg').classList.remove('lost'), $('msg').classList.add('hidden'));
+    if (s.ver !== ver) await loadScene(false);
+    else if (follow && s.cam && JSON.stringify(s.cam) !== JSON.stringify(pcCam)) { pcCam = s.cam; applyCam(pcCam); }
+    else pcCam = s.cam;
+  } catch (e) {
+    if (++poll.bad >= 2) { const m = $('msg'); m.textContent = '컴퓨터와 연결이 끊겼어요. 같은 Wi-Fi인지, 컴퓨터에서 휴대폰 보기가 켜져 있는지 확인하세요.'; m.classList.add('lost'); m.classList.remove('hidden'); }
+  }
+  setTimeout(poll, follow ? 300 : 1000);
+}
+poll.bad = 0;
+
+// ---------------------------------------------------------------- 그리기
+function state(o) { const l = local.get(o.id) || {}; return { visible: l.visible ?? o.visible, opacity: l.opacity ?? o.opacity }; }
+function bounds() {
+  let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (const o of scene.objects) { const m = meshes.get(o.gid); if (!m || !state(o).visible) continue;
+    for (let i = 0; i < 8; i++) { const p = xform(o.M, [i & 1 ? m.hi[0] : m.lo[0], i & 2 ? m.hi[1] : m.lo[1], i & 4 ? m.hi[2] : m.lo[2]]);
+      for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } } }
+  return isFinite(lo[0]) ? [lo, hi] : null;
+}
+function fit() { const b = bounds(); if (!b) return; const c = mul(add(b[0], b[1]), .5), r = len(sub(b[1], b[0])) / 2;
+  const d = norm(sub(cam.pos, cam.focal)), dist = r / Math.sin(cam.angle * Math.PI / 360) * 1.05;
+  cam.focal = c; cam.pos = add(c, mul(d, dist)); dirty = true; }
+
+function resize() { const k = Math.min(window.devicePixelRatio || 1, 2); const w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; dirty = true; } }
+
+function draw() {
+  requestAnimationFrame(draw); resize(); if (!dirty) return; dirty = false;
+  gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  const b = bounds(); const dist = len(sub(cam.pos, cam.focal));
+  const r = b ? len(sub(b[1], b[0])) : 100, c = b ? mul(add(b[0], b[1]), .5) : cam.focal;
+  const far = len(sub(cam.pos, c)) + r * 1.2 + 1, near = Math.max(far / 2000, Math.max(.1, len(sub(cam.pos, c)) - r * 1.2));
+  const f = 1 / Math.tan(cam.angle * Math.PI / 360), asp = canvas.width / canvas.height;
+  const proj = [f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
+  const view = lookAt(cam.pos, cam.focal, cam.up);
+  gl.uniformMatrix4fv(U.view, false, view); gl.uniformMatrix4fv(U.proj, false, proj);
+  const list = scene.objects.map(o => [o, state(o), meshes.get(o.gid)]).filter(([o, s, m]) => m && s.visible && s.opacity > 0.01);
+  for (const pass of [0, 1]) {
+    if (pass) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
+    for (const [o, s, m] of list) {
+      if ((s.opacity < 0.99) !== !!pass) continue;
+      gl.uniformMatrix4fv(U.model, false, o.M);
+      const mv = mmul(view, o.M); gl.uniformMatrix3fv(U.nmat, false, normalMat(mv));
+      gl.uniform3fv(U.base, o.color); gl.uniform1f(U.useC, m.colors ? 1 : 0); gl.uniform1f(U.alpha, s.opacity);
+      gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
+    }
+    if (pass) { gl.disable(gl.BLEND); gl.depthMask(true); }
+  }
+  gl.bindVertexArray(null);
+}
+
+// ---------------------------------------------------------------- 손가락 조작
+function basis() { const z = norm(sub(cam.pos, cam.focal)), x = norm(cross(cam.up, z)), y = cross(z, x); return [x, y, z]; }
+function orbit(dx, dy) { const [x, y] = basis(); const k = Math.PI / Math.min(canvas.clientWidth, canvas.clientHeight);
+  for (const [ax, a] of [[y, -dx * k * 1.2], [x, -dy * k * 1.2]]) { cam.pos = add(cam.focal, rot(sub(cam.pos, cam.focal), ax, a)); cam.up = rot(cam.up, ax, a); }
+  cam.up = norm(cam.up); dirty = true; }
+function pan(dx, dy) { const [x, y] = basis(); const d = len(sub(cam.pos, cam.focal));
+  const s = 2 * d * Math.tan(cam.angle * Math.PI / 360) / canvas.clientHeight; const t = add(mul(x, -dx * s), mul(y, dy * s));
+  cam.pos = add(cam.pos, t); cam.focal = add(cam.focal, t); dirty = true; }
+function zoom(k) { const d = sub(cam.pos, cam.focal); cam.pos = add(cam.focal, mul(d, 1 / k)); dirty = true; }
+function touched() { if (follow) { setFollow(false); say('직접 돌리는 동안은 컴퓨터 시점을 따라가지 않아요. 따라 보기를 누르면 다시 따라가요.', 3500); } }
+
+const pts = new Map(); let last = null, tapAt = 0;
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); last = null;
+  if (pts.size === 1) { const now = Date.now(); if (now - tapAt < 300) { fit(); touched(); } tapAt = now; } closePanels(); });
+canvas.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return; const old = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1) { if (e.buttons & 4 || (e.buttons & 1 && e.shiftKey)) pan(e.clientX - old[0], e.clientY - old[1]); else orbit(e.clientX - old[0], e.clientY - old[1]); touched(); }
+  else if (pts.size === 2) { const [a, b] = [...pts.values()]; const m = [(a[0]+b[0])/2, (a[1]+b[1])/2], d = Math.hypot(a[0]-b[0], a[1]-b[1]);
+    if (last) { pan(m[0] - last.m[0], m[1] - last.m[1]); if (last.d > 0) zoom(d / last.d); touched(); } last = { m, d }; }
+});
+const up = e => { pts.delete(e.pointerId); last = null; };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.pow(1.0015, -e.deltaY)); touched(); }, { passive: false });
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+// ---------------------------------------------------------------- 단추와 목록
+$('follow').onclick = () => setFollow(!follow);
+$('fit').onclick = () => { touched(); fit(); };
+$('viewsBtn').onclick = () => { const h = $('views').classList.contains('hidden'); closePanels(); $('views').classList.toggle('hidden', !h); };
+$('listBtn').onclick = () => { const h = $('sheet').classList.contains('hidden'); closePanels(); $('sheet').classList.toggle('hidden', !h); };
+function closePanels() { for (const k of ['views', 'sheet', 'files']) $(k).classList.add('hidden'); }
+const VIEW_KO = { Front: '앞', Back: '뒤', Left: '왼쪽', Right: '오른쪽', Top: '위', Bottom: '아래' };
+function views() {
+  const box = $('views'); if (box.childElementCount) return;
+  for (const [k, v] of Object.entries(scene.views || {})) { const b = document.createElement('button'); b.textContent = VIEW_KO[k] || k;
+    b.onclick = () => { touched(); const r = len(sub(cam.pos, cam.focal)); cam.pos = add(cam.focal, mul(v.d, r)); cam.up = v.up.slice(); fit(); }; box.appendChild(b); }
+}
+function hex(c) { return '#' + c.map(x => Math.round(Math.min(1, Math.max(0, x)) * 255).toString(16).padStart(2, '0')).join(''); }
+function rows() {
+  const box = $('rows'); box.innerHTML = '';
+  for (const o of scene.objects) {
+    if (o.ghost) continue; const s = state(o);
+    const r = document.createElement('div'); r.className = 'row';
+    r.innerHTML = `<span class="dot" style="background:${hex(o.color)}"></span><span class="name"></span><input type="range" min="0" max="100"><button></button>`;
+    r.querySelector('.name').textContent = o.name;
+    const sl = r.querySelector('input'), b = r.querySelector('button');
+    sl.value = Math.round(s.opacity * 100); b.textContent = s.visible ? '보임' : '숨김'; b.classList.toggle('on', s.visible);
+    sl.oninput = () => { local.set(o.id, { ...(local.get(o.id) || {}), opacity: sl.value / 100 }); dirty = true; };
+    b.onclick = () => { const v = !state(o).visible; local.set(o.id, { ...(local.get(o.id) || {}), visible: v }); b.textContent = v ? '보임' : '숨김'; b.classList.toggle('on', v); dirty = true; };
+    box.appendChild(r);
+  }
+  if (!box.childElementCount) box.textContent = '보이는 객체가 없어요.';
+}
+
+// ---------------------------------------------------------------- 파일과 보관함 (컴퓨터 없이 보기)
+function clearAll() { for (const m of meshes.values()) drop(m); meshes.clear(); local.clear(); scene = { objects: [], views: {} }; ver = -1; }
+function mode() {
+  $('follow').classList.toggle('hidden', !live);
+  $('title').textContent = live ? (scene.title || '치과 뷰어') : (scene.title || '치과 뷰어 (보관함)');
+  acts(); dirty = true;
+}
+async function gunzip(u8) {
+  if (u8[0] !== 0x1f || u8[1] !== 0x8b) return u8;
+  const s = new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip')); return new Uint8Array(await new Response(s).arrayBuffer());
+}
+async function openPacked(gz, name) {
+  const u8 = await gunzip(gz); const buf = u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
+  if (new TextDecoder().decode(u8.subarray(0, 4)) !== 'DMV1') throw new Error('치과 뷰어 파일(.dmv)이 아니에요.');
+  const n = new DataView(buf).getUint32(4, true), meta = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + n)));
+  stopLive(); clearAll();
+  for (const o of meta.objects) meshes.set(o.gid, buildMesh(buf, 8 + n + o.at));
+  scene = { title: name || meta.title, objects: meta.objects, views: meta.views || {} }; pcCam = null;
+  mode(); rows(); $('views').innerHTML = ''; views(); $('hint').classList.add('hidden');
+  if (meta.cam) applyCam(meta.cam); else fit();
+}
+function parseSTL(buf) {
+  const dv = new DataView(buf), n = buf.byteLength >= 84 ? dv.getUint32(80, true) : 0;
+  let P;
+  if (84 + n * 50 === buf.byteLength) { P = new Float32Array(n * 9); for (let i = 0; i < n; i++) for (let k = 0; k < 9; k++) P[i * 9 + k] = dv.getFloat32(84 + i * 50 + 12 + k * 4, true); }
+  else { const t = new TextDecoder().decode(buf), m = t.match(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g) || []; P = new Float32Array(m.length * 3);
+    m.forEach((v, i) => { const q = v.trim().split(/\s+/); P[i * 3] = +q[1]; P[i * 3 + 1] = +q[2]; P[i * 3 + 2] = +q[3]; }); }
+  const map = new Map(), V = [], F = new Uint32Array(P.length / 3);         // 같은 자리 점은 하나로(매끈한 그림자)
+  for (let i = 0; i < P.length / 3; i++) { const k = P[i*3] + ',' + P[i*3+1] + ',' + P[i*3+2]; let j = map.get(k);
+    if (j === undefined) { j = V.length / 3; map.set(k, j); V.push(P[i*3], P[i*3+1], P[i*3+2]); } F[i] = j; }
+  return [new Float32Array(V), F];
+}
+async function openFile(file, ask = true) {
+  try {
+    say('여는 중…', 0); const b = new Uint8Array(await file.arrayBuffer());
+    if (/\.stl$/i.test(file.name)) {
+      stopLive(); clearAll(); const [V, F] = parseSTL(b.buffer); const gid = 'stl-' + Date.now(); meshes.set(gid, meshFrom(V, F));
+      scene = { title: file.name, objects: [{ id: 1, gid, name: file.name, color: [0.93, 0.89, 0.8], opacity: 1, visible: true, M: [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] }], views: VIEWS_DEFAULT };
+      mode(); rows(); $('views').innerHTML = ''; views(); $('hint').classList.add('hidden'); fit();
+    } else { await openPacked(b, file.name.replace(/\.dmv$/i, '')); }
+    if (ask && confirm('이 파일을 휴대폰 보관함에 넣어 둘까요? 다음에는 인터넷이나 컴퓨터 없이 열 수 있어요.')) await store({ name: file.name, data: b });
+    say('열었어요.');
+  } catch (e) { say('열지 못했어요: ' + e.message, 5000); }
+}
+const VIEWS_DEFAULT = { Front: { d: [0, 0, 1], up: [0, 1, 0] }, Back: { d: [0, 0, -1], up: [0, 1, 0] }, Left: { d: [-1, 0, 0], up: [0, 1, 0] },
+  Right: { d: [1, 0, 0], up: [0, 1, 0] }, Top: { d: [0, 1, 0], up: [0, 0, -1] }, Bottom: { d: [0, -1, 0], up: [0, 0, 1] } };
+function stopLive() { live = false; setFollow(false); }
+
+// 보관함: 휴대폰 브라우저 안(IndexedDB)에 둔다. 밖으로 보내지 않는다
+function db() { return db.p || (db.p = new Promise((ok, no) => { const r = indexedDB.open('dental-viewer', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('scenes', { keyPath: 'id', autoIncrement: true }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); })); }
+async function tx(mode, f) { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('scenes', mode), s = t.objectStore('scenes'); const r = f(s); t.oncomplete = () => ok(r && r.result); t.onerror = () => no(t.error); }); }
+async function store(item) { if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  await tx('readwrite', s => s.add({ name: item.name, when: new Date().toISOString(), size: item.data.byteLength, data: item.data })); saved(); }
+async function saved() {
+  const box = $('saved'); let list = [];
+  try { list = await tx('readonly', s => s.getAll()) || []; } catch (e) { box.textContent = '이 브라우저에서는 보관함을 쓸 수 없어요.'; return; }
+  box.innerHTML = list.length ? '' : '<div class="row">보관한 장면이 없어요.</div>';
+  for (const it of list.reverse()) {
+    const r = document.createElement('div'); r.className = 'row';
+    r.innerHTML = '<span class="name"></span><span class="when"></span><button>열기</button><button>지우기</button>';
+    r.querySelector('.name').textContent = it.name; r.querySelector('.when').textContent = new Date(it.when).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) + ' · ' + (it.size / 1048576).toFixed(1) + ' MB';
+    const [o, x] = r.querySelectorAll('button');
+    o.onclick = async () => { closePanels(); try { say('여는 중…', 0); /\.stl$/i.test(it.name) ? await openFile(new File([it.data], it.name), false) : await openPacked(new Uint8Array(it.data), it.name.replace(/\.dmv$/i, '')); say('열었어요.'); } catch (e) { say('열지 못했어요: ' + e.message, 5000); } };
+    x.onclick = async () => { if (confirm(`'${it.name}'을(를) 보관함에서 지울까요?`)) { await tx('readwrite', s => s.delete(it.id)); saved(); } };
+    box.appendChild(r);
+  }
+}
+function act(text, f, main) { const b = document.createElement('button'); b.textContent = text; if (main) b.className = 'main'; b.onclick = f; $('acts').appendChild(b); }
+async function fetchPack() { say('컴퓨터에서 장면을 묶는 중…', 0); const r = await fetch(base + 'api/pack', { cache: 'no-store' }); if (!r.ok) throw new Error('컴퓨터가 응답하지 않아요'); return new Uint8Array(await r.arrayBuffer()); }
+function acts() {
+  $('acts').innerHTML = '';
+  if (live) {
+    act('이 장면 보관하기', async () => { try { const b = await fetchPack(); const n = prompt('보관할 이름', '장면 ' + new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
+      if (n === null) return say('그만뒀어요.'); await store({ name: n + '.dmv', data: b }); say('보관함에 넣었어요. 컴퓨터가 꺼져 있어도 이 휴대폰에서 열 수 있어요.', 4000); } catch (e) { say('보관하지 못했어요: ' + e.message, 5000); } }, true);
+    act('파일로 받기 (.dmv)', async () => { try { const b = await fetchPack(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b], { type: 'application/octet-stream' }));
+      a.download = '장면.dmv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); say('휴대폰의 다운로드(파일)에 저장했어요.', 3500); } catch (e) { say('받지 못했어요: ' + e.message, 5000); } });
+  } else if (linked) {
+    act('컴퓨터 화면 보기', () => { closePanels(); loadScene(true).then(() => { setFollow(true); if (!poll.on) poll(); }).catch(() => say('컴퓨터에 연결되지 않아요.', 4000)); }, true);
+  }
+  act('파일 열기 (.dmv, .stl)', () => $('pick').click(), !live && !linked);
+}
+$('pick').onchange = e => { const f = e.target.files[0]; e.target.value = ''; closePanels(); if (f) openFile(f); };
+$('fileBtn').onclick = () => { const s = $('files'); const open = s.classList.contains('hidden'); closePanels(); if (open) { s.classList.remove('hidden'); saved(); } };
+if (window.isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => 0);
+
+setFollow(true);
+requestAnimationFrame(draw);
+loadScene(true).then(() => { linked = true; acts(); poll(); }).catch(e => {
+  live = false; mode(); $('hint').textContent = '컴퓨터에 연결되지 않았어요.\n위의 「파일」에서 보관함이나 파일을 여세요.'; $('hint').style.whiteSpace = 'pre-line';
+});
+</script>
+</body>
+</html>

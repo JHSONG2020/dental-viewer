@@ -1,0 +1,1 @@
+{"name": "Dental Mesh CAD", "short_name": "치과 뷰어", "start_url": "./", "display": "standalone", "background_color": "#eef2ef", "theme_color": "#1f6b4e", "icons": [{"src": "icon.png", "sizes": "180x180", "type": "image/png"}]}
