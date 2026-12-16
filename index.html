@@ -207,7 +207,9 @@ function bounds() {
   return isFinite(lo[0]) ? [lo, hi] : null;
 }
 function fit() { const b = bounds(); if (!b) return; const c = mul(add(b[0], b[1]), .5), r = len(sub(b[1], b[0])) / 2;
-  const d = norm(sub(cam.pos, cam.focal)), dist = r / Math.sin(cam.angle * Math.PI / 360) * 1.05;
+  const asp = Math.min(1, canvas.clientWidth / Math.max(canvas.clientHeight, 1));          // 세로 화면이면 가로 폭에 맞춘다
+  const half = Math.atan(Math.tan(cam.angle * Math.PI / 360) * asp);
+  const d = norm(sub(cam.pos, cam.focal)), dist = r / Math.sin(half) * 1.05;
   cam.focal = c; cam.pos = add(c, mul(d, dist)); dirty = true; }
 
 function resize() { const k = Math.min(window.devicePixelRatio || 1, 2); const w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k);
