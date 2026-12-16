@@ -60,7 +60,7 @@ button.main { background: var(--main); color: white; border-color: var(--main); 
 <div class="views hidden" id="views"></div>
 <div class="sheet hidden" id="sheet"><h3>객체 목록</h3><div id="rows"></div></div>
 <div class="sheet hidden" id="files"><h3>파일과 보관함</h3><div class="acts" id="acts"></div><div id="saved"></div></div>
-<input type="file" id="pick" accept=".dmv,.stl" class="hidden">
+<input type="file" id="pick" class="hidden">
 <div class="hint" id="hint">컴퓨터에서 모델을 받는 중이에요…</div>
 <div class="msg hidden" id="msg"></div>
 <script>
@@ -155,9 +155,12 @@ function buildMesh(buf, at) {          // 머리(4개 uint32) + 점 + 삼각형 
   gl.bindVertexArray(null); bufs.push(ib);
   return { vao, bufs, count: nf * 3, lo, hi, colors: !!C };
 }
-function meshFrom(P, F) {              // 점과 삼각형 -> buildMesh가 읽는 모양
-  const buf = new ArrayBuffer(16 + P.length * 4 + F.length * 4); new Uint32Array(buf, 0, 4).set([0x4D455348, P.length / 3, F.length / 3, 0]);
-  new Float32Array(buf, 16, P.length).set(P); new Uint32Array(buf, 16 + P.length * 4, F.length).set(F); return buildMesh(buf, 0);
+function meshFrom(P, F, C) {           // 점과 삼각형(과 점마다 색 0~255) -> buildMesh가 읽는 모양
+  const nc = C ? Math.ceil(P.length / 4) * 4 : 0;
+  const buf = new ArrayBuffer(16 + P.length * 4 + F.length * 4 + nc); new Uint32Array(buf, 0, 4).set([0x4D455348, P.length / 3, F.length / 3, C ? 1 : 0]);
+  new Float32Array(buf, 16, P.length).set(P); new Uint32Array(buf, 16 + P.length * 4, F.length).set(F);
+  if (C) new Uint8Array(buf, 16 + P.length * 4 + F.length * 4, P.length).set(C);
+  return buildMesh(buf, 0);
 }
 function drop(m) { gl.deleteVertexArray(m.vao); for (const b of m.bufs) gl.deleteBuffer(b); }
 
@@ -327,14 +330,67 @@ function parseSTL(buf) {
     if (j === undefined) { j = V.length / 3; map.set(k, j); V.push(P[i*3], P[i*3+1], P[i*3+2]); } F[i] = j; }
   return [new Float32Array(V), F];
 }
+function parsePLY(buf) {
+  const u8 = new Uint8Array(buf), head = new TextDecoder().decode(u8.subarray(0, Math.min(u8.length, 8192)));
+  const end = head.indexOf('end_header'); if (end < 0) throw new Error('PLY 머리글이 없어요.');
+  const body = head.slice(0, end).split(/\r?\n/), els = []; let fmt = 'ascii';
+  for (const l of body) { const w = l.trim().split(/\s+/);
+    if (w[0] === 'format') fmt = w[1]; else if (w[0] === 'element') els.push({ name: w[1], n: +w[2], props: [] });
+    else if (w[0] === 'property' && els.length) els[els.length - 1].props.push(w[1] === 'list' ? { list: true, ct: w[2], it: w[3], name: w[4] } : { t: w[1], name: w[2] }); }
+  let at = end + 'end_header'.length; while (u8[at] !== 10) at++; at++;
+  const SZ = { char: 1, uchar: 1, int8: 1, uint8: 1, short: 2, ushort: 2, int16: 2, uint16: 2, int: 4, uint: 4, int32: 4, uint32: 4, float: 4, float32: 4, double: 8, float64: 8 };
+  const le = fmt !== 'binary_big_endian', dv = new DataView(buf);
+  const rd = t => { let v; switch (t) { case 'char': case 'int8': v = dv.getInt8(at); break; case 'uchar': case 'uint8': v = dv.getUint8(at); break;
+    case 'short': case 'int16': v = dv.getInt16(at, le); break; case 'ushort': case 'uint16': v = dv.getUint16(at, le); break;
+    case 'int': case 'int32': v = dv.getInt32(at, le); break; case 'uint': case 'uint32': v = dv.getUint32(at, le); break;
+    case 'float': case 'float32': v = dv.getFloat32(at, le); break; default: v = dv.getFloat64(at, le); } at += SZ[t]; return v; };
+  let tok = null, ti = 0;
+  if (fmt === 'ascii') { tok = new TextDecoder().decode(u8.subarray(at)).trim().split(/\s+/); }
+  const next = t => fmt === 'ascii' ? +tok[ti++] : rd(t);
+  let P = null, C = null; const F = [];
+  for (const e of els) {
+    if (e.name === 'vertex') {
+      const k = Object.fromEntries(e.props.map((p, i) => [p.name, i])); P = new Float32Array(e.n * 3);
+      const hasC = 'red' in k && 'green' in k && 'blue' in k; if (hasC) C = new Uint8Array(e.n * 3);
+      const row = new Array(e.props.length);
+      for (let i = 0; i < e.n; i++) { for (let j = 0; j < e.props.length; j++) { const p = e.props[j];
+          if (p.list) { const c = next(p.ct); for (let q = 0; q < c; q++) next(p.it); row[j] = 0; } else row[j] = next(p.t); }
+        P[i*3] = row[k.x]; P[i*3+1] = row[k.y]; P[i*3+2] = row[k.z];
+        if (hasC) { const sc = /float|double/.test(e.props[k.red].t) ? 255 : 1; C[i*3] = row[k.red] * sc; C[i*3+1] = row[k.green] * sc; C[i*3+2] = row[k.blue] * sc; } }
+    } else {
+      for (let i = 0; i < e.n; i++) for (const p of e.props) {
+        if (p.list) { const c = next(p.ct), ids = []; for (let q = 0; q < c; q++) ids.push(next(p.it));
+          if (e.name === 'face' && /vertex_ind/.test(p.name)) for (let q = 1; q + 1 < c; q++) F.push(ids[0], ids[q], ids[q + 1]); }
+        else next(p.t); }
+    }
+  }
+  if (!P) throw new Error('PLY에 점이 없어요.');
+  return [P, new Uint32Array(F), C];
+}
+function parseOBJ(buf) {
+  const V = [], C = [], F = []; let colored = false;
+  for (const l of new TextDecoder().decode(buf).split(/\r?\n/)) {
+    if (l.startsWith('v ')) { const w = l.trim().split(/\s+/); V.push(+w[1], +w[2], +w[3]);
+      if (w.length >= 7) { colored = true; const sc = Math.max(+w[4], +w[5], +w[6]) <= 1 ? 255 : 1; C.push(w[4] * sc, w[5] * sc, w[6] * sc); } else C.push(235, 225, 205); }
+    else if (l.startsWith('f ')) { const n = V.length / 3, ids = l.trim().split(/\s+/).slice(1).map(x => { const i = parseInt(x, 10); return i < 0 ? n + i : i - 1; });
+      for (let q = 1; q + 1 < ids.length; q++) F.push(ids[0], ids[q], ids[q + 1]); }
+  }
+  if (!V.length) throw new Error('OBJ에 점이 없어요.');
+  return [new Float32Array(V), new Uint32Array(F), colored ? new Uint8Array(C) : null];
+}
 async function openFile(file, ask = true) {
   try {
     say('여는 중…', 0); const b = new Uint8Array(await file.arrayBuffer());
-    if (/\.stl$/i.test(file.name)) {
-      stopLive(); clearAll(); const [V, F] = parseSTL(b.buffer); const gid = 'stl-' + Date.now(); meshes.set(gid, meshFrom(V, F));
+    const ext = (file.name.match(/\.(\w+)$/) || [])[1]?.toLowerCase();
+    if (['stl', 'ply', 'obj'].includes(ext)) {
+      const buf = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+      const [V, F, C] = ext === 'stl' ? parseSTL(buf) : ext === 'ply' ? parsePLY(buf) : parseOBJ(buf);
+      if (!F.length) throw new Error('면(삼각형)이 없는 파일이에요. 점만 있는 파일은 아직 못 봐요.');
+      stopLive(); clearAll(); const gid = 'file-' + Date.now(); meshes.set(gid, meshFrom(V, F, C));
       scene = { title: file.name, objects: [{ id: 1, gid, name: file.name, color: [0.93, 0.89, 0.8], opacity: 1, visible: true, M: [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] }], views: VIEWS_DEFAULT };
       mode(); rows(); $('views').innerHTML = ''; views(); $('hint').classList.add('hidden'); fit();
-    } else { await openPacked(b, file.name.replace(/\.dmv$/i, '')); }
+    } else if (ext === 'dmv') { await openPacked(b, file.name.replace(/\.dmv$/i, '')); }
+    else throw new Error('.dmv, .stl, .ply, .obj 파일만 열 수 있어요.');
     if (ask && confirm('이 파일을 휴대폰 보관함에 넣어 둘까요? 다음에는 인터넷이나 컴퓨터 없이 열 수 있어요.')) await store({ name: file.name, data: b });
     say('열었어요.');
   } catch (e) { say('열지 못했어요: ' + e.message, 5000); }
@@ -358,7 +414,7 @@ async function saved() {
     r.innerHTML = '<span class="name"></span><span class="when"></span><button>열기</button><button>지우기</button>';
     r.querySelector('.name').textContent = it.name; r.querySelector('.when').textContent = new Date(it.when).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) + ' · ' + (it.size / 1048576).toFixed(1) + ' MB';
     const [o, x] = r.querySelectorAll('button');
-    o.onclick = async () => { closePanels(); try { say('여는 중…', 0); /\.stl$/i.test(it.name) ? await openFile(new File([it.data], it.name), false) : await openPacked(new Uint8Array(it.data), it.name.replace(/\.dmv$/i, '')); say('열었어요.'); } catch (e) { say('열지 못했어요: ' + e.message, 5000); } };
+    o.onclick = async () => { closePanels(); try { say('여는 중…', 0); /\.(stl|ply|obj)$/i.test(it.name) ? await openFile(new File([it.data], it.name), false) : await openPacked(new Uint8Array(it.data), it.name.replace(/\.dmv$/i, '')); say('열었어요.'); } catch (e) { say('열지 못했어요: ' + e.message, 5000); } };
     x.onclick = async () => { if (confirm(`'${it.name}'을(를) 보관함에서 지울까요?`)) { await tx('readwrite', s => s.delete(it.id)); saved(); } };
     box.appendChild(r);
   }
@@ -376,7 +432,7 @@ function acts() {
   } else if (linked) {
     act('컴퓨터 화면 보기', () => { closePanels(); loadScene(true).then(() => { setFollow(true); if (!poll.on) poll(); }).catch(() => say('컴퓨터에 연결되지 않아요.', 4000)); }, true);
   }
-  act('파일 열기 (.dmv, .stl)', () => $('pick').click(), !live && !linked);
+  act('파일 열기 (dmv·stl·ply·obj)', () => $('pick').click(), !live && !linked);
 }
 // 같은 Wi-Fi 화면(http) -> 인터넷 뷰어(https)로 장면을 넘긴다. 자료는 휴대폰 안에서 창끼리만 오간다
 const WEB_APP = 'https://jhsong2020.github.io/dental-viewer/';
