@@ -368,14 +368,40 @@ async function fetchPack() { say('컴퓨터에서 장면을 묶는 중…', 0); 
 function acts() {
   $('acts').innerHTML = '';
   if (live) {
+    act('휴대폰 뷰어에 보관 (컴퓨터 없이 보기)', handOff, true);
     act('이 장면 보관하기', async () => { try { const b = await fetchPack(); const n = prompt('보관할 이름', '장면 ' + new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
-      if (n === null) return say('그만뒀어요.'); await store({ name: n + '.dmv', data: b }); say('보관함에 넣었어요. 컴퓨터가 꺼져 있어도 이 휴대폰에서 열 수 있어요.', 4000); } catch (e) { say('보관하지 못했어요: ' + e.message, 5000); } }, true);
+      if (n === null) return say('그만뒀어요.'); await store({ name: n + '.dmv', data: b }); say('이 주소의 보관함에 넣었어요. 컴퓨터가 켜져 있을 때 이 주소에서 다시 열 수 있어요.', 4000); } catch (e) { say('보관하지 못했어요: ' + e.message, 5000); } });
     act('파일로 받기 (.dmv)', async () => { try { const b = await fetchPack(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b], { type: 'application/octet-stream' }));
       a.download = '장면.dmv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); say('휴대폰의 다운로드(파일)에 저장했어요.', 3500); } catch (e) { say('받지 못했어요: ' + e.message, 5000); } });
   } else if (linked) {
     act('컴퓨터 화면 보기', () => { closePanels(); loadScene(true).then(() => { setFollow(true); if (!poll.on) poll(); }).catch(() => say('컴퓨터에 연결되지 않아요.', 4000)); }, true);
   }
   act('파일 열기 (.dmv, .stl)', () => $('pick').click(), !live && !linked);
+}
+// 같은 Wi-Fi 화면(http) -> 인터넷 뷰어(https)로 장면을 넘긴다. 자료는 휴대폰 안에서 창끼리만 오간다
+const WEB_APP = 'https://jhsong2020.github.io/dental-viewer/';
+function handOff() {
+  const name = prompt('보관할 이름', '장면 ' + new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
+  if (name === null) return;
+  const w = window.open(WEB_APP + '#receive', '_blank');
+  if (!w) return say('새 창을 열지 못했어요. 브라우저의 팝업 차단을 꺼 주세요.', 5000);
+  const got = fetchPack();
+  const on = async e => {
+    if (e.source !== w || e.origin !== new URL(WEB_APP).origin) return;
+    if (e.data === 'ready') { try { const b = await got; w.postMessage({ name: name + '.dmv', data: b }, new URL(WEB_APP).origin); say('휴대폰 뷰어로 넘기는 중…', 0); } catch (x) { say('묶지 못했어요: ' + x.message, 5000); } }
+    if (e.data === 'saved') { window.removeEventListener('message', on); say('휴대폰 뷰어의 보관함에 넣었어요. 이제 컴퓨터 없이 그 뷰어에서 열 수 있어요.', 5000); }
+  };
+  window.addEventListener('message', on);
+}
+const LAN = /^http:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|100\.\d+\.\d+\.\d+)(:\d+)?$/;
+if (location.hash === '#receive' && window.opener) {     // 받는 쪽: 같은 휴대폰의 컴퓨터 연결 화면에서만 받는다
+  window.addEventListener('message', async e => {
+    if (e.source !== window.opener || !LAN.test(e.origin) || !e.data || !(e.data.data instanceof Uint8Array)) return;
+    try { await store({ name: String(e.data.name).slice(0, 80), data: e.data.data }); e.source.postMessage('saved', e.origin);
+      await openPacked(e.data.data, String(e.data.name).replace(/\.dmv$/i, '')); say('보관함에 넣고 열었어요. 다음부터는 이 뷰어에서 컴퓨터 없이 열 수 있어요.', 5000);
+      history.replaceState(null, '', location.pathname); } catch (x) { say('받지 못했어요: ' + x.message, 5000); }
+  });
+  window.opener.postMessage('ready', '*');
 }
 $('pick').onchange = e => { const f = e.target.files[0]; e.target.value = ''; closePanels(); if (f) openFile(f); };
 $('fileBtn').onclick = () => { const s = $('files'); const open = s.classList.contains('hidden'); closePanels(); if (open) { s.classList.remove('hidden'); saved(); } };
