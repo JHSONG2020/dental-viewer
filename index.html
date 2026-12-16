@@ -466,7 +466,7 @@ if (window.isSecureContext && 'serviceWorker' in navigator) navigator.serviceWor
 setFollow(true);
 requestAnimationFrame(draw);
 loadScene(true).then(() => { linked = true; acts(); poll(); }).catch(e => {
-  live = false; mode(); $('hint').textContent = location.pathname.includes('/v/') ? '컴퓨터에 연결되지 않았어요.\n위의 「파일」에서 보관함이나 파일을 여세요.' : '위의 「파일」을 눌러\n보관함의 장면이나 .dmv·STL 파일을 여세요.\n파일은 이 휴대폰 안에서만 열려요.'; $('hint').style.whiteSpace = 'pre-line';
+  live = false; mode(); $('hint').textContent = location.pathname.includes('/v/') ? '컴퓨터에 연결되지 않았어요.\n위의 「파일」에서 보관함이나 파일을 여세요.' : '위의 「파일」을 눌러\n보관함의 장면이나\nSTL·PLY·OBJ·dmv 파일을 여세요.\n파일은 이 휴대폰 안에서만 열려요.'; $('hint').style.whiteSpace = 'pre-line';
 });
 </script>
 </body>
