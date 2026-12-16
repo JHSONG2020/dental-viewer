@@ -45,6 +45,11 @@ button.main { background: var(--main); color: white; border-color: var(--main); 
 .row .when { color: var(--sub); font-size: 12px; }
 @media (max-width: 430px) { .bar .title { display: none; } .bar { justify-content: flex-end; } .bar button { padding: 8px 9px; } }
 .hint { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); color: var(--sub); text-align: center; line-height: 1.6; }
+.guide { width: min(86vw, 360px); text-align: left; color: var(--ink); background: var(--glass); border-radius: 16px; padding: 16px 18px;
+  box-shadow: 0 2px 14px rgba(20,50,35,.10); line-height: 1.55; font-size: 14.5px; }
+.guide h2 { margin: 0 0 8px; font-size: 17px; color: var(--main); }
+.guide ol { margin: 0 0 10px; padding-left: 20px; } .guide li { margin: 3px 0; }
+.guide .s { color: var(--sub); font-size: 13px; margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -391,7 +396,7 @@ async function openFile(file, ask = true) {
       mode(); rows(); $('views').innerHTML = ''; views(); $('hint').classList.add('hidden'); fit();
     } else if (ext === 'dmv') { await openPacked(b, file.name.replace(/\.dmv$/i, '')); }
     else throw new Error('.dmv, .stl, .ply, .obj 파일만 열 수 있어요.');
-    if (ask && confirm('이 파일을 휴대폰 보관함에 넣어 둘까요? 다음에는 인터넷이나 컴퓨터 없이 열 수 있어요.')) await store({ name: file.name, data: b });
+    if (ask && confirm('보관함에 넣어 둘까요?\n넣어 두면 다음부터 파일 → 보관함에서 인터넷 없이 바로 열려요.')) await store({ name: file.name, data: b });
     say('열었어요.');
   } catch (e) { say('열지 못했어요: ' + e.message, 5000); }
 }
@@ -466,7 +471,14 @@ if (window.isSecureContext && 'serviceWorker' in navigator) navigator.serviceWor
 setFollow(true);
 requestAnimationFrame(draw);
 loadScene(true).then(() => { linked = true; acts(); poll(); }).catch(e => {
-  live = false; mode(); $('hint').textContent = location.pathname.includes('/v/') ? '컴퓨터에 연결되지 않았어요.\n위의 「파일」에서 보관함이나 파일을 여세요.' : '위의 「파일」을 눌러\n보관함의 장면이나\nSTL·PLY·OBJ·dmv 파일을 여세요.\n파일은 이 휴대폰 안에서만 열려요.'; $('hint').style.whiteSpace = 'pre-line';
+  live = false; mode(); const h = $('hint');
+  if (location.pathname.includes('/v/')) { h.textContent = '컴퓨터에 연결되지 않았어요.\n컴퓨터에서 휴대폰 보기가 켜져 있는지, 같은 Wi-Fi인지 확인하세요.\n위의 「파일」에서 보관함을 열 수도 있어요.'; h.style.whiteSpace = 'pre-line'; }
+  else { h.classList.add('guide'); h.innerHTML = `<h2>치과 3D 뷰어</h2>
+    <ol><li>위의 <b>파일</b> → <b>파일 열기</b>를 눌러요.</li>
+    <li>휴대폰에 저장된 <b>STL·PLY·OBJ·dmv</b> 파일을 골라요.<br><span class="s">메일 첨부는 먼저 「파일에 저장」해 두세요.</span></li>
+    <li>열린 뒤 <b>보관함에 넣기</b>를 고르면, 다음부터 <b>파일 → 보관함</b>에서 인터넷 없이 열려요.</li></ol>
+    <div><b>조작</b> 한 손가락: 돌리기 · 두 손가락: 확대·이동 · 두 번 누르기: 전체 보기</div>
+    <div class="s">홈 화면에 추가하면 앱처럼 쓸 수 있어요. 파일은 이 휴대폰 안에서만 열리고 어디에도 보내지 않아요.</div>`; }
 });
 </script>
 </body>
