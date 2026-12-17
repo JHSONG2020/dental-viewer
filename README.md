@@ -1,6 +1,6 @@
-# Autodento Go
+# OnDento
 
-휴대폰에서 치과 3D 모델을 보는 웹앱이에요(Autodento의 휴대폰 뷰어). 주소: https://jhsong2020.github.io/dental-viewer/
+휴대폰에서 치과 3D 모델을 보는 웹앱이에요(OnPath 치과 프로그램들의 휴대폰 통합 앱, 지금은 Autodento 뷰어). 주소: https://jhsong2020.github.io/dental-viewer/
 
 ## 쓰는 법
 1. 휴대폰 브라우저(iPhone은 Safari, Android는 Chrome)로 위 주소를 열어요.

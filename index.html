@@ -6,11 +6,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Autodento Go">
+<meta name="apple-mobile-web-app-title" content="OnDento">
 <meta name="theme-color" content="#1f456b">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
-<title>Autodento Go</title>
+<title>OnDento</title>
 <style>
 :root { --main: #1f456b; --soft: #e3eaf1; --ink: #131920; --sub: #4f5861; --line: #d6dbe0; --glass: rgba(255,255,255,.82); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -87,7 +87,7 @@ body.consult .msg { top: calc(env(safe-area-inset-top) + 12px); }
 <canvas id="c"></canvas>
 <canvas id="ov"></canvas>
 <div class="bar">
-  <div class="title" id="title">Autodento Go</div>
+  <div class="title" id="title">OnDento</div>
   <button id="follow" title="컴퓨터 화면의 시점을 따라가요">따라 보기</button>
   <button id="fit">전체</button>
   <button id="viewsBtn">시점</button>
@@ -261,7 +261,7 @@ function drop(m) { gl.deleteVertexArray(m.vao); for (const b of m.bufs) gl.delet
 async function loadScene(fitAfter) {
   const r = await fetch(base + 'api/scene', { cache: 'no-store' }); if (!r.ok) throw new Error('scene ' + r.status);
   const s = await r.json(); if (!live) { clearAll(); live = true; mode(); }
-  $('title').textContent = s.title || 'Autodento Go';
+  $('title').textContent = s.title || 'OnDento';
   const need = s.objects.filter(o => !meshes.has(o.gid));
   let k = 0;
   for (const o of need) {
@@ -473,7 +473,7 @@ function clearAll() { for (const m of meshes.values()) drop(m); meshes.clear(); 
   marks.length = 0; strokes.length = 0; pend = null; jawS.x = 0; jawS.play = false; }
 function mode() {
   $('follow').classList.toggle('hidden', !live);
-  $('title').textContent = scene.title || 'Autodento Go';
+  $('title').textContent = scene.title || 'OnDento';
   acts(); dockUI(); dirty = true;
 }
 async function gunzip(u8) {
@@ -492,7 +492,7 @@ async function readScene(b, name) {      // 파일 바이트 -> {title, objects,
   }
   if (ext !== 'dmv') throw new Error('.dmv, .stl, .ply, .obj 파일만 열 수 있어요.');
   const u8 = await gunzip(b); const buf = u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
-  if (new TextDecoder().decode(u8.subarray(0, 4)) !== 'DMV1') throw new Error('Autodento Go 파일(.dmv)이 아니에요.');
+  if (new TextDecoder().decode(u8.subarray(0, 4)) !== 'DMV1') throw new Error('OnDento 파일(.dmv)이 아니에요.');
   const n = new DataView(buf).getUint32(4, true), meta = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + n)));
   const mm = new Map(); for (const o of meta.objects) mm.set(o.gid, buildMesh(buf, 8 + n + o.at));
   return { title: name.replace(/\.dmv$/i, '') || meta.title, objects: meta.objects, views: meta.views || {}, jaw: meta.jaw || null, cam: meta.cam || null, meshes: mm };
@@ -904,7 +904,7 @@ loadScene(true).then(() => { linked = true; acts(); poll(); }).catch(e => {
   takeShared();
   live = false; mode(); const h = $('hint');
   if (location.pathname.includes('/v/')) { h.textContent = '컴퓨터에 연결되지 않았어요.\n컴퓨터에서 휴대폰 보기가 켜져 있는지, 같은 Wi-Fi인지 확인하세요.\n위의 「파일」에서 보관함을 열 수도 있어요.'; h.style.whiteSpace = 'pre-line'; }
-  else { h.classList.add('guide'); h.innerHTML = `<h2>Autodento Go</h2>
+  else { h.classList.add('guide'); h.innerHTML = `<h2>OnDento</h2>
     <ol><li>위의 <b>파일</b> → <b>파일 열기</b>를 눌러요.</li>
     <li>휴대폰에 저장된 <b>STL·PLY·OBJ·dmv</b> 파일을 골라요.<br><span class="s">메일 첨부는 먼저 「파일에 저장」해 두세요.</span></li>
     <li>열린 뒤 <b>보관함에 넣기</b>를 고르면, 다음부터 <b>파일 → 보관함</b>에서 인터넷 없이 열려요.</li></ol>
