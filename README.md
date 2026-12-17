@@ -1,6 +1,6 @@
-# Denova Go
+# Autodento Go
 
-휴대폰에서 치과 3D 모델을 보는 웹앱이에요(Denova Auto의 휴대폰 뷰어). 주소: https://jhsong2020.github.io/dental-viewer/
+휴대폰에서 치과 3D 모델을 보는 웹앱이에요(Autodento의 휴대폰 뷰어). 주소: https://jhsong2020.github.io/dental-viewer/
 
 ## 쓰는 법
 1. 휴대폰 브라우저(iPhone은 Safari, Android는 Chrome)로 위 주소를 열어요.
@@ -12,4 +12,4 @@
 
 ## 개인정보
 이 저장소에는 뷰어 화면만 있고 환자 자료는 없어요. 고른 파일은 휴대폰 브라우저 안에서만 열리고 이 서버나 다른 곳으로 보내지 않아요.
-.dmv는 Denova Auto(컴퓨터 프로그램)의 「휴대폰용 파일로 저장」으로 만드는 장면 파일이에요.
+.dmv는 Autodento(컴퓨터 프로그램)의 「휴대폰용 파일로 저장」으로 만드는 장면 파일이에요.
