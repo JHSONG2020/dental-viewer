@@ -115,6 +115,7 @@ body.consult .msg { top: calc(env(safe-area-inset-top) + 12px); }
   <button id="follow" title="컴퓨터 화면의 시점을 따라가요">따라 보기</button>
   <button id="fit">전체</button>
   <button id="viewsBtn">시점</button>
+  <button id="projBtn" title="원근: 가까운 곳이 크게 보여요. 직교: 거리와 상관없이 같은 크기로 보여요(도면처럼). 누를 때마다 바뀌어요.">원근</button>
   <button id="listBtn">목록</button>
   <button id="fileBtn">파일</button>
 </div>
@@ -236,7 +237,7 @@ const base = location.pathname.replace(/[^/]*$/, '');
 let scene = { objects: [], views: {} }, ver = -1, follow = true, pcCam = null, dirty = true, live = false, linked = false;
 const meshes = new Map();          // gid -> {vao, count, lo, hi, colors}
 const local = new Map();           // id -> {visible, opacity} 휴대폰에서만 바꾼 것
-const cam = { pos: [0, 0, 100], focal: [0, 0, 0], up: [0, 1, 0], angle: 30 };
+const cam = { pos: [0, 0, 100], focal: [0, 0, 0], up: [0, 1, 0], angle: 30, ortho: false };
 const marks = [], strokes = [];                 // 잰 거리 {a, b}, 그린 선 {c: 색, p: [3D 점 또는 null(끊김)]}
 let tool = null, pend = null, stroke = null, pen = '#e53935';
 const clip = { on: false, axis: 'x', t: 0.5, flip: false, n: [1, 0, 0], d: 0 };
@@ -252,7 +253,8 @@ function applyCam(c) {   // 컴퓨터 화면이 더 넓으면 그 가로 폭이 
   let k = Math.max(1, (c.aspect || me) / me);
   const b = bounds();                     // 다만 모델 전체가 가로로 들어오는 데 필요한 만큼만 물러난다
   if (b) { const r = len(sub(b[1], b[0])) / 2, need = r / (Math.tan((c.angle || 30) * Math.PI / 360) * Math.min(me, 1)) * 1.02; k = Math.min(k, Math.max(1, need / d0)); }
-  cam.focal = c.focal.slice(); cam.pos = add(cam.focal, mul(sub(c.pos, c.focal), k)); cam.up = c.up.slice(); cam.angle = c.angle || 30; dirty = true; }
+  cam.focal = c.focal.slice(); cam.pos = add(cam.focal, mul(sub(c.pos, c.focal), k)); cam.up = c.up.slice(); cam.angle = c.angle || 30;
+  if ('parallel' in c) setOrtho(!!c.parallel); dirty = true; }
 window.addEventListener('resize', () => { if (follow && pcCam) applyCam(pcCam); });
 
 // ---------------------------------------------------------------- 메시 받기
@@ -381,11 +383,15 @@ let FR = null;                         // 마지막으로 그린 카메라(투�
 function camFrame() {
   const b = bounds();
   const r = b ? len(sub(b[1], b[0])) : 100, c = b ? mul(add(b[0], b[1]), .5) : cam.focal;
-  const far = len(sub(cam.pos, c)) + r * 1.2 + 1, near = Math.max(far / 2000, Math.max(.1, len(sub(cam.pos, c)) - r * 1.2));
-  const f = 1 / Math.tan(cam.angle * Math.PI / 360), asp = canvas.width / Math.max(canvas.height, 1);
+  const d = len(sub(cam.pos, cam.focal)), t = Math.tan(cam.angle * Math.PI / 360);
+  // 직교: 보이는 크기는 초점 거리에서 원근과 같게(d·tan), 카메라는 모델 밖으로 물려 앞이 잘리지 않게
+  const pos = cam.ortho ? add(cam.focal, mul(norm(sub(cam.pos, cam.focal)), Math.max(d, len(sub(cam.focal, c)) + r * 1.3 + 1))) : cam.pos;
+  const far = len(sub(pos, c)) + r * 1.2 + 1, near = Math.max(far / 2000, Math.max(.1, len(sub(pos, c)) - r * 1.2));
+  const f = 1 / t, asp = canvas.width / Math.max(canvas.height, 1), h = d * t;
   const [ox, oy] = viewShift();           // 모눈 창이 화면 한쪽을 덮으면 모델을 남은 자리 가운데로
-  const proj = [f / asp, 0, 0, 0, 0, f, 0, 0, -ox, -oy, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
-  return { view: lookAt(cam.pos, cam.focal, cam.up), proj, near, far, f, asp, ox, oy, B: basis(), pos: cam.pos.slice() };
+  const proj = cam.ortho ? [1 / (asp * h), 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / (far - near), 0, ox, oy, -(far + near) / (far - near), 1]
+    : [f / asp, 0, 0, 0, 0, f, 0, 0, -ox, -oy, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
+  return { view: lookAt(pos, cam.focal, cam.up), proj, near, far, f, asp, ox, oy, h, ortho: cam.ortho, B: basis(), pos: pos.slice() };
 }
 function viewShift() { if (!document.body.classList.contains('secgrid')) return [0, 0];
   const r = $('p-section').getBoundingClientRect(), W = Math.max(canvas.clientWidth, 1), H = Math.max(canvas.clientHeight, 1);
@@ -415,7 +421,7 @@ function draw(now) {
   if (rec) { dirty = true; const t = Math.floor((Date.now() - rec.t0) / 1000); $('recDot').textContent = `● 녹화 ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
   if (G.redraw) { G.redraw = false; drawGrid(); }
   if (!dirty) return; dirty = false; drawOrient();
-  const sig = [cam.pos, cam.focal, cam.up, canvas.width, canvas.height, clipVec(), jawS.x, ver, scene.objects.length, meshes.size,
+  const sig = [cam.pos, cam.focal, cam.up, cam.ortho, canvas.width, canvas.height, clipVec(), jawS.x, ver, scene.objects.length, meshes.size,
     [...local.values()].map(v => v.visible + ',' + v.opacity).join(';')].join('|');
   if (sig !== pickSig) { pickSig = sig; pickStale = true; }
   const fr = FR = camFrame();
@@ -479,6 +485,8 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.pow(1.0015
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 // ---------------------------------------------------------------- 단추와 목록
+function setOrtho(on) { cam.ortho = on; $('projBtn').textContent = on ? '직교' : '원근'; $('projBtn').classList.toggle('on', on); dirty = true; }
+$('projBtn').onclick = () => { setOrtho(!cam.ortho); say(cam.ortho ? '직교로 봐요. 거리와 상관없이 같은 크기로 보여요.' : '원근으로 봐요. 가까운 곳이 크게 보여요.', 2500); };
 $('follow').onclick = () => { if (!follow && remote) { remote = false; remoteUI(); dockUI(); } setFollow(!follow); };
 $('fit').onclick = () => { touched(); fit(); };
 $('viewsBtn').onclick = () => { const h = $('views').classList.contains('hidden'); closePanels(); $('views').classList.toggle('hidden', !h); };
@@ -759,7 +767,8 @@ function pickAt(cx, cy) {
     const px = px0 + dx, py = py0 + dy; if (px < 0 || py < 0 || px >= pw || py >= ph) continue;
     const i = (py * pw + px) * 4; if (!pickBuf[i + 3]) continue;
     const t = (pickBuf[i] * 65536 + pickBuf[i + 1] * 256 + pickBuf[i + 2]) / 16777215, zv = -(fr.near + t * (fr.far - fr.near));
-    const xv = (2 * (px + .5) / pw - 1 - fr.ox) * fr.asp * -zv / fr.f, yv = (2 * (py + .5) / ph - 1 - fr.oy) * -zv / fr.f, [X, Y, Z] = fr.B;
+    const s = fr.ortho ? fr.h : -zv / fr.f;      // 직교는 깊이와 상관없이 같은 크기
+    const xv = (2 * (px + .5) / pw - 1 - fr.ox) * fr.asp * s, yv = (2 * (py + .5) / ph - 1 - fr.oy) * s, [X, Y, Z] = fr.B;
     return add(add(add(fr.pos, mul(X, xv)), mul(Y, yv)), mul(Z, zv));
   }
   return null;
@@ -768,7 +777,8 @@ function pickAt(cx, cy) {
 // ---------------------------------------------------------------- 화면 위에 겹쳐 그리기 (선, 잰 거리, 비교 경계선)
 const ov = $('ov'), oc = ov.getContext('2d');
 function toScreen(p) { const v = xform(FR.view, p); if (v[2] > -1e-6) return null;
-  return [(FR.f / FR.asp * v[0] / -v[2] + FR.ox + 1) * canvas.clientWidth / 2, (1 - FR.f * v[1] / -v[2] - FR.oy) * canvas.clientHeight / 2]; }
+  const k = FR.ortho ? 1 / FR.h : FR.f / -v[2];
+  return [(k / FR.asp * v[0] + FR.ox + 1) * canvas.clientWidth / 2, (1 - k * v[1] - FR.oy) * canvas.clientHeight / 2]; }
 function pill(t, x, y, align) { oc.font = '600 13.5px -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
   const w = oc.measureText(t).width + 16, x0 = align === 'right' ? x - w : align === 'left' ? x : x - w / 2;
   oc.fillStyle = 'rgba(15,36,58,.88)'; oc.beginPath(); oc.roundRect ? oc.roundRect(x0, y - 12, w, 24, 9) : oc.rect(x0, y - 12, w, 24); oc.fill();
