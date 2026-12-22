@@ -454,8 +454,14 @@ function zoom(k) { const d = sub(cam.pos, cam.focal); cam.pos = add(cam.focal, m
 function touched() { if (follow) { setFollow(false); say('직접 돌리는 동안은 컴퓨터 시점을 따라가지 않아요. 따라 보기를 누르면 다시 따라가요.', 3500); } }
 
 const pts = new Map(); let last = null, tapAt = 0, down = null, divDrag = false;
+// 마우스는 Autodento·3Shape과 같다: 오른쪽 끌기 회전, Alt+오른쪽·휠 누르고 끌기 이동, Shift+오른쪽 확대, 왼쪽은 누르기와 그리기만
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
+let nav = false;
+function mouseNav(e, dx, dy) { if (e.buttons & 4 || (e.buttons & 2 && e.altKey)) pan(dx, dy); else if (e.buttons & 2 && e.shiftKey) zoom(Math.pow(1.007, -dy)); else if (e.buttons & 2) orbit(dx, dy); else return; touched(); }
 canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); last = null;
   if (spin) setSpin(false);
+  nav = e.pointerType === 'mouse' && e.button !== 0; if (nav) { closePanels(); return; }
   if (pts.size === 1) {
     down = { x: e.clientX, y: e.clientY, t: Date.now(), moved: false };
     divDrag = !!(cmp && cmpOn && cmpMode === 'split' && Math.abs(e.clientX - split * canvas.clientWidth) < 26);
@@ -466,20 +472,23 @@ canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointer
 canvas.addEventListener('pointermove', e => {
   if (!pts.has(e.pointerId)) return; const old = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
   if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) down.moved = true;
+  if (nav) { mouseNav(e, e.clientX - old[0], e.clientY - old[1]); return; }
   if (pts.size === 1) {
     if (divDrag) { split = Math.min(0.97, Math.max(0.03, e.clientX / canvas.clientWidth)); dirty = true; return; }
     if (stroke) { const q = pickAt(e.clientX, e.clientY), lp = stroke.p[stroke.p.length - 1];
       if (!q || !lp || len(sub(q, lp)) > 0.05) { if (q || lp) stroke.p.push(q); dirty = true; } return; }
     if (tool === 'measure' && !(down && down.moved)) return;
-    if (e.buttons & 4 || (e.buttons & 1 && e.shiftKey)) pan(e.clientX - old[0], e.clientY - old[1]); else orbit(e.clientX - old[0], e.clientY - old[1]); touched(); }
+    if (e.pointerType === 'mouse') return;
+    orbit(e.clientX - old[0], e.clientY - old[1]); touched(); }
   else if (pts.size === 2) { const [a, b] = [...pts.values()]; const m = [(a[0]+b[0])/2, (a[1]+b[1])/2], d = Math.hypot(a[0]-b[0], a[1]-b[1]);
     if (last) { pan(m[0] - last.m[0], m[1] - last.m[1]); if (last.d > 0) zoom(d / last.d); touched(); } last = { m, d }; }
 });
 canvas.addEventListener('pointerup', e => {
+  if (nav) return;
   if (pts.size === 1 && tool === 'measure' && down && !down.moved && !divDrag && Date.now() - down.t < 600) measureTap(e.clientX, e.clientY);
   if (stroke && pts.size === 1) { if (stroke.p.filter(Boolean).length < 2) strokes.splice(strokes.indexOf(stroke), 1); stroke = null; dirty = true; }
   divDrag = false; });
-const up = e => { pts.delete(e.pointerId); last = null; };
+const up = e => { pts.delete(e.pointerId); last = null; nav = false; };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.pow(1.0015, -e.deltaY)); touched(); }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault());
@@ -538,7 +547,7 @@ function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classLis
     <ol><li>위의 <b>파일</b> → <b>파일 열기</b>를 눌러요.</li>
     <li>휴대폰에 저장된 <b>STL·PLY·OBJ·dmv</b> 파일을 골라요. 여러 개를 한 번에 골라도 돼요.<br><span class="s">메일 첨부는 먼저 「파일에 저장」해 두세요.</span></li>
     <li>열린 뒤 <b>보관함에 넣기</b>를 고르면, 다음부터 <b>파일 → 보관함</b>에서 인터넷 없이 열려요.</li></ol>
-    <div><b>조작</b> 한 손가락: 돌리기 · 두 손가락: 확대·이동 · 두 번 누르기: 전체 보기</div>
+    <div><b>조작</b> 한 손가락: 돌리기 · 두 손가락: 확대·이동 · 두 번 누르기: 전체 보기<br><b>마우스</b> 오른쪽 끌기: 돌리기 · 휠 누르고 끌기: 이동 · 휠 돌리기: 확대</div>
     <div><b>아래 줄</b> 재기 · 그리기 · 단면 · 전후 비교 · 캡처·녹화 · 상담 모드</div>
     <div class="s">홈 화면에 추가하면 앱처럼 쓸 수 있어요. 파일은 이 휴대폰 안에서만 열리고 어디에도 보내지 않아요.</div>`; }
 function mode() {
@@ -939,12 +948,13 @@ function gTap(x, y) {
 }
 const gp = new Map(); let glast = null, gdown = null;
 g2.addEventListener('pointerdown', e => { g2.setPointerCapture(e.pointerId); gp.set(e.pointerId, [e.clientX, e.clientY]); glast = null;
-  gdown = gp.size === 1 ? { x: e.clientX, y: e.clientY, t: Date.now(), moved: false } : null; });
+  gdown = gp.size === 1 ? { x: e.clientX, y: e.clientY, t: Date.now(), moved: false, b: e.pointerType === 'mouse' ? e.button : -1 } : null; });      // b: 마우스 단추(왼쪽은 누르기만)
+g2.addEventListener('contextmenu', e => e.preventDefault());
 g2.addEventListener('pointermove', e => { if (!gp.has(e.pointerId)) return; const old = gp.get(e.pointerId); gp.set(e.pointerId, [e.clientX, e.clientY]);
   if (gdown && Math.hypot(e.clientX - gdown.x, e.clientY - gdown.y) > 7) gdown.moved = true;
-  if (gp.size === 1 && (!gdown || gdown.moved)) { G.cx -= (e.clientX - old[0]) / G.s; G.cy += (e.clientY - old[1]) / G.s; G.redraw = true; }
+  if (gp.size === 1 && (!gdown || (gdown.moved && gdown.b !== 0))) { G.cx -= (e.clientX - old[0]) / G.s; G.cy += (e.clientY - old[1]) / G.s; G.redraw = true; }
   else if (gp.size === 2) { const [a, b] = [...gp.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (glast) zoomG(d / glast, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); glast = d; } });
-const gup = e => { if (gp.size === 1 && gdown && !gdown.moved && Date.now() - gdown.t < 600) gTap(e.clientX, e.clientY); gp.delete(e.pointerId); glast = null; if (!gp.size) gdown = null; };
+const gup = e => { if (gp.size === 1 && gdown && gdown.b < 1 && !gdown.moved && Date.now() - gdown.t < 600) gTap(e.clientX, e.clientY); gp.delete(e.pointerId); glast = null; if (!gp.size) gdown = null; };
 g2.addEventListener('pointerup', gup); g2.addEventListener('pointercancel', e => { gp.delete(e.pointerId); glast = null; gdown = null; });
 g2.addEventListener('wheel', e => { e.preventDefault(); zoomG(Math.pow(1.0015, -e.deltaY), e.clientX, e.clientY); }, { passive: false });
 function zoomG(k, x, y) { const b = g2.getBoundingClientRect(), px = x - b.left - b.width / 2, py = y - b.top - b.height / 2;
