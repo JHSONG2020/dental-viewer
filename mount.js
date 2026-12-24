@@ -1,4 +1,4 @@
-// OnDento: 구강스캔을 교합기에 올릴 자리를 휴대폰에서 찾는다. 컴퓨터 프로그램의 meshcad/mounting.py(locate, arch, guess_jaws)를 그대로 옮긴 것이다.
+// OnDento: 구강스캔을 교합기에 올릴 자리를 휴대폰에서 찾는다. 컴퓨터 프로그램의 meshcad/mounting.py(locate, arch, tooth_area, _best, _agree, _odd, guess_jaws)를 그대로 옮긴 것이다. 치아 번호를 읽어 올리는 것만 빠져 있다.
 // 틀(M)은 4x4 행 우선 배열이다. 원점 앞니 끝의 정중선, Y 뒤쪽, Z 교합면이 향하는 쪽(상악 기준 아래).
 // 점들은 [x0, y0, z0, x1, ...] 모양의 Float64Array로 다룬다. 계산만 있고 화면과는 무관하다.
 'use strict';
@@ -71,6 +71,26 @@ const Mount = (() => {
       }
       return Math.sqrt(best);
     }
+  }
+  class Dense {                        // 3차원 점까지의 가장 가까운 거리(cap까지). 칸을 배열로 두어 Map을 쓰는 Grid보다 훨씬 빠르다
+    constructor(P, c) { const n = count(P), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; this.P = P; this.c = c;
+      for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const v = Math.floor(P[3 * i + k] / c); if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
+      if (!n) { lo.fill(0); hi.fill(0); }
+      this.o = lo; const [nx, ny, nz] = this.n = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1], at = new Int32Array(n), s = this.s = new Int32Array(nx * ny * nz + 1);
+      for (let i = 0; i < n; i++) { at[i] = ((Math.floor(P[3 * i] / c) - lo[0]) * ny + Math.floor(P[3 * i + 1] / c) - lo[1]) * nz + Math.floor(P[3 * i + 2] / c) - lo[2]; s[at[i] + 1]++; }
+      for (let k = 0; k < s.length - 1; k++) s[k + 1] += s[k];
+      const fill = s.slice(0, -1), I = this.i = new Int32Array(n); for (let i = 0; i < n; i++) I[fill[at[i]]++] = i; }
+    nearest(q, cap = 12) {
+      const c = this.c, P = this.P, s = this.s, I = this.i, [nx, ny, nz] = this.n, x0 = Math.floor(q[0] / c) - this.o[0], y0 = Math.floor(q[1] / c) - this.o[1], z0 = Math.floor(q[2] / c) - this.o[2], RM = Math.ceil(cap / c);
+      let best = cap * cap;
+      const scan = k => { for (let a = s[k]; a < s[k + 1]; a++) { const o = 3 * I[a], ex = P[o] - q[0], ey = P[o + 1] - q[1], ez = P[o + 2] - q[2], e = ex * ex + ey * ey + ez * ez; if (e < best) best = e; } };
+      for (let R = 0; R <= RM; R++) {
+        if (R > 0 && (R - 1) * c >= Math.sqrt(best)) break;
+        const xb = Math.min(nx - 1, x0 + R), yb = Math.min(ny - 1, y0 + R), za = Math.max(0, z0 - R), zb = Math.min(nz - 1, z0 + R);
+        for (let x = Math.max(0, x0 - R); x <= xb; x++) for (let y = Math.max(0, y0 - R); y <= yb; y++) { const k = (x * ny + y) * nz;
+          if (Math.abs(x - x0) === R || Math.abs(y - y0) === R) for (let z = za; z <= zb; z++) scan(k + z);
+          else { if (z0 - R >= 0 && z0 - R < nz) scan(k + z0 - R); if (R && z0 + R >= 0 && z0 + R < nz) scan(k + z0 + R); } } }
+      return Math.sqrt(best); }
   }
   function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -179,7 +199,7 @@ const Mount = (() => {
   function midline(q, h, t, x0, wide = true) {   // q: [u0, v0, ...], h: 높이
     const n = h.length, P0 = new Float64Array(n * 3), K = new Float64Array(n * 3);
     for (let i = 0; i < n; i++) { P0[3 * i] = q[2 * i]; P0[3 * i + 1] = q[2 * i + 1]; P0[3 * i + 2] = h[i]; for (let k = 0; k < 3; k++) K[3 * i + k] = Math.floor(P0[3 * i + k] / 1.2); }
-    const P = pick(P0, uniqueCells(K, 3)), np_ = count(P), tree = new Grid(P, 3, 1.5);
+    const P = pick(P0, uniqueCells(K, 3)), np_ = count(P), tree = new Dense(P, 2.4);
     let mx = 0, my = 0; for (let i = 0; i < np_; i++) { mx += P[3 * i]; my += P[3 * i + 1]; } const m = [mx / np_, my / np_];
     const S = every(P, Math.floor(np_ / 2500)), ns = count(S);
     const r0 = [Math.sin(t), -Math.cos(t)], mr = m[0] * r0[0] + m[1] * r0[1], o0 = [r0[0] * x0 + m[0] - r0[0] * mr, r0[1] * x0 + m[1] - r0[1] * mr];
@@ -196,10 +216,10 @@ const Mount = (() => {
     const a = t + best.x[0] / 25, r = [Math.sin(a), -Math.cos(a)];
     return [a, o0[0] * r[0] + o0[1] * r[1] + best.x[1]];
   }
-  function fitArch(V0, d0) {
+  function fitArch(V0, d0, useRest = true) {
     let V = every(V0, Math.floor(count(V0) / 300000)); const c = mean(V), n = count(V);
     V = V.map((x, i) => x - c[i % 3]);
-    let d = rest(V, unit(d0)), notes = [], ahead = null, mid = [0, 0, 0], I, back, ey, bu, bv, front, Mres;
+    let d = useRest ? rest(V, unit(d0)) : unit(d0), notes = [], ahead = null, mid = [0, 0, 0], I, back, ey, bu, bv, front, Mres;
     for (let step = 0; step < 5; step++) {
       const [x, y] = basis(d), h = along(V, d), qx = along(V, x), qy = along(V, y);
       const top = percentile(h, 99.98);
@@ -286,15 +306,95 @@ const Mount = (() => {
     if (!out.length) throw err || new MountError('치아가 있는 자리를 찾지 못했어요.');
     return out.reduce((A, B) => B[0] > A[0] ? B : A)[1];
   }
+  const turn = M => M.map(r => [-r[0], r[1], -r[2], r[3]]);
+  // ------------------------------------------------------------ 치아 자리와 여러 방법으로 견주기 (mounting.py의 tooth_area, _agree, _odd, _best)
+  function ball(g, q, r) {             // 격자 g에서 q의 r 안에 있는 점 번호들
+    const c = g.c, D = g.D, P = g.P, R = Math.ceil(r / c), r2 = r * r, x0 = Math.floor(q[0] / c), y0 = Math.floor(q[1] / c), z0 = D === 3 ? Math.floor(q[2] / c) : 0, Rz = D === 3 ? R : 0, out = [];
+    for (let dx = -R; dx <= R; dx++) for (let dy = -R; dy <= R; dy++) for (let dz = -Rz; dz <= Rz; dz++) {
+      const a = g.m.get(ck(x0 + dx, y0 + dy, z0 + dz)); if (!a) continue;
+      for (const i of a) { const o = i * D, ex = P[o] - q[0], ey = P[o + 1] - q[1], ez = D === 3 ? P[o + 2] - q[2] : 0; if (ex * ex + ey * ey + ez * ez <= r2) out.push(i); } }
+    return out; }
+  const areaMemo = new WeakMap();
+  function toothArea(V, F, d0, reach = 6.5) {     // 점마다 치아 자리인지(Uint8Array). 알 수 없으면 null
+    const d = unit(d0), key = d.map(x => x.toFixed(6)).join(); let memo = areaMemo.get(V); if (!memo) areaMemo.set(V, memo = new Map());
+    if (!memo.has(key)) memo.set(key, toothArea0(V, F, d, reach)); return memo.get(key); }
+  function toothArea0(V, F, d, reach) {
+    const nv = count(V), W = every(V, Math.floor(nv / 300000)), [, n, h] = cuspPlane(cusps(W, d), d); if (!n) return null;
+    const [x, y] = basis(n); let C = cusps(W, n, 5), idx = [];
+    for (let i = 0; i < count(C); i++) if (Math.abs(dot(pt(C, i), n) - h) < 3.5) idx.push(i);
+    C = pick(C, idx);
+    const E = new Map(), fn = F.length;                                   // 스캔이 끊긴 가장자리는 교두가 아니다
+    for (let t = 0; t < fn; t += 3) for (let k = 0; k < 3; k++) { const a = F[t + k], b = F[t + (k + 1) % 3], key = a < b ? a * nv + b : b * nv + a; E.set(key, (E.get(key) || 0) + 1); }
+    const rim = new Set(); for (const [k, c] of E) if (c === 1) { rim.add(Math.floor(k / nv)); rim.add(k % nv); }
+    if (rim.size && count(C)) { const g = new Grid(pick(V, [...rim]), 3, 2.5); idx = []; for (let i = 0; i < count(C); i++) if (!g.any(pt(C, i), 2.5)) idx.push(i); C = pick(C, idx); }
+    if (count(C) < 8) return null;
+    const nw = count(W), q = new Float64Array(nw * 2), t = along(W, n); for (let i = 0; i < nw; i++) { const p = pt(W, i); q[2 * i] = dot(p, x); q[2 * i + 1] = dot(p, y); }
+    const g2 = new Grid(q, 2, 3.2); idx = [];
+    for (let i = 0; i < count(C); i++) { const p = pt(C, i), c = [dot(p, x), dot(p, y)], top = dot(p, n), dif = [];      // 둥글고 완만한 잇몸은 3 mm 옆에서도 거의 낮아지지 않는다
+      for (const j of ball(g2, c, 3.2)) if (Math.hypot(q[2 * j] - c[0], q[2 * j + 1] - c[1]) > 2.2) dif.push(top - t[j]);
+      if (dif.length > 5 && percentile(dif, 60) > .8) idx.push(i); }
+    C = pick(C, idx); if (count(C) < 8) return null;
+    const g3 = new Grid(C, 3, 15); idx = []; for (let i = 0; i < count(C); i++) if (ball(g3, pt(C, i), 15).length > 2) idx.push(i);       // 홀로 떨어진 점
+    C = pick(C, idx); if (count(C) < 8) return null;
+    const fc = new Float64Array(count(C) * 2); for (let i = 0; i < count(C); i++) { const p = pt(C, i); fc[2 * i] = dot(p, x); fc[2 * i + 1] = dot(p, y); }
+    const gc = new Grid(fc, 2, reach), out = new Uint8Array(nv); let sum = 0;
+    for (let i = 0; i < nv; i++) { const p = pt(V, i); if (gc.any([dot(p, x), dot(p, y)], reach)) { out[i] = 1; sum++; } }
+    out.sum = sum; return out; }
+  function masked(V, t) { const idx = []; for (let i = 0; i < t.length; i++) if (t[i]) idx.push(i); return pick(V, idx); }
+  function apart(A, B) {               // 두 틀의 차이: (교합면 각도, 정중선 각도, 앞니 거리 mm)
+    const a = k => Math.acos(Math.min(1, Math.max(-1, A[0][k] * B[0][k] + A[1][k] * B[1][k] + A[2][k] * B[2][k]))) * 180 / Math.PI;
+    return [a(2), a(1), Math.hypot(A[0][3] - B[0][3], A[1][3] - B[1][3], A[2][3] - B[2][3])]; }
+  function agree(upper, lower, e) {    // 상악과 하악에서 여러 방법으로 찾은 틀 가운데 서로 가장 많이 일치하는 것 -> [틀, 일치한 수, 찾은 수]
+    const got = [];
+    for (const [m, d, low] of [[upper, e, false], ...(lower ? [[lower, mul(e, -1), true]] : [])]) {
+      const W = every(m.V, Math.floor(count(m.V) / 50000)), n = cuspPlane(cusps(W, d), d)[1], t = toothArea(m.V, m.F, d), sets = [W];
+      if (t && t.sum > 2000) sets.push(every(masked(m.V, t), Math.floor(t.sum / 50000)));
+      for (const X of sets) for (const q of [d, n]) if (q) for (const r of [false, true]) {
+        let a; try { a = fitArch(X, q, r); } catch (x) { continue; }
+        const M = low ? turn(a.M) : a.M; if (M[0][2] * e[0] + M[1][2] * e[1] + M[2][2] * e[2] > .85) got.push([M, low]); } }
+    if (!got.length) return [null, 0, 0];
+    const N = got.map(([A]) => got.map(([B]) => apart(A, B))), ok = N.map(r => r.map(v => v[0] < 8 && v[1] < 8 && v[2] < 9));
+    const cnt = i => ok[i].filter(Boolean).length, tot = (i, J) => J.reduce((s, j) => s + N[i][j][0] + N[i][j][1] + N[i][j][2], 0), all = i => ok[i].map((v, j) => v ? j : -1).filter(j => j >= 0);
+    let k = 0; const better = (i, j) => cnt(i) !== cnt(j) ? cnt(i) > cnt(j) : got[i][1] !== got[j][1] ? !got[i][1] : tot(i, all(i)) < tot(j, all(j));
+    for (let i = 1; i < got.length; i++) if (better(i, k)) k = i;
+    let own = all(k).filter(i => !got[i][1]); if (!own.length) own = all(k);         // 상악에서 찾은 것이 있으면 그중 가운데 것
+    const n = cnt(k); k = own.reduce((a, b) => tot(b, own) < tot(a, own) ? b : a);
+    return [got[k][0], n, got.length]; }
+  function odd(M, teeth) {             // 이 틀에서 본 치열이 얼마나 이상한지. 좌우가 대칭이고 앞니 뒤쪽에 놓이고 앞보다 뒤가 넓으면 0에 가깝다
+    let out = 0;
+    for (const V of teeth) { const n = count(V), P = new Float64Array(n * 3), x = new Float64Array(n), y = new Float64Array(n);
+      for (let i = 0; i < n; i++) { const p = [V[3 * i] - M[0][3], V[3 * i + 1] - M[1][3], V[3 * i + 2] - M[2][3]];
+        x[i] = P[3 * i] = p[0] * M[0][0] + p[1] * M[1][0] + p[2] * M[2][0]; y[i] = P[3 * i + 1] = p[0] * M[0][1] + p[1] * M[1][1] + p[2] * M[2][1]; }
+      const g = new Dense(P, 2.5); let s = 0, k = 0, inside = 0; for (let i = 0; i < n; i += 4) { s += g.nearest([-x[i], y[i], 0], 10); k++; }
+      for (let i = 0; i < n; i++) if (Math.abs(x[i]) < 36 && y[i] > -6 && y[i] < 60) inside++;
+      const wide = f => { const a = []; for (let i = 0; i < n; i++) if (f(y[i])) a.push(x[i]); return a.length > 50 ? percentile(a, 98) - percentile(a, 2) : 0; };
+      const back = wide(v => v > 25), front = wide(v => v < 12);
+      out += s / Math.max(k, 1) + 20 * (1 - inside / Math.max(n, 1)) + 2 * (back < front) + 2 * (front < 5); }
+    return out / teeth.length; }
+  const ODD = 1.5;                     // 이보다 이상하면 다른 방법으로도 찾아 견준다
+  function best(main, other, e, find) {            // find()로 찾은 틀이 치열 모양과 어긋나거나 못 찾았으면 여러 방법으로 찾아 견준다 -> [틀, 안내 글]
+    let a = null, err = null; try { a = find(); } catch (x) { if (!(x instanceof MountError)) throw x; err = x; }
+    const teeth = [];
+    for (const [m, d] of [[main, e], ...(other ? [[other, mul(e, -1)]] : [])]) { const t = toothArea(m.V, m.F, d);
+      if (t && t.sum > 500) teeth.push(every(masked(m.V, t), Math.floor(t.sum / 12000))); }
+    if (a && (!teeth.length || odd(a.M, teeth) < ODD)) return [a.M, a.notes];
+    const [M, k, n] = agree(main, other, e);
+    if (a) return M && k >= 4 && odd(M, teeth) < odd(a.M, teeth) - .3 ? [M, []] : [a.M, a.notes];
+    if (!M || k < 4 || (2 * k < n && odd(M, teeth.length ? teeth : [every(main.V, Math.floor(count(main.V) / 12000))]) > ODD)) throw err;
+    return [M, ['어금니가 빠졌거나 치열이 짧아 여러 방법으로 견주어 자리를 정했어요. 교합판과 정중선이 맞는지 확인해 주세요.']]; }
   function single(V, F) {
-    const d = facing(V, F); if (d) return arch(V, d);
+    const d = facing(V, F);
+    if (d) { const [M, notes] = best({ V, F }, null, d, () => arch(V, d)), W = every(V, Math.floor(count(V) / 100000)), n = count(W), X = new Float64Array(n), Y = new Float64Array(n), Z = new Float64Array(n);
+      for (let i = 0; i < n; i++) { const p = [W[3 * i] - M[0][3], W[3 * i + 1] - M[1][3], W[3 * i + 2] - M[2][3]];
+        X[i] = p[0] * M[0][0] + p[1] * M[1][0] + p[2] * M[2][0]; Y[i] = p[0] * M[0][1] + p[1] * M[1][1] + p[2] * M[2][1]; Z[i] = p[0] * M[0][2] + p[1] * M[1][2] + p[2] * M[2][2]; }
+      const top = percentile(Z, 99.98) - 3, xs = []; let r = 0; for (let i = 0; i < n; i++) if (Z[i] > top) { xs.push(X[i]); r += Math.hypot(X[i], Y[i] - 25); }
+      return { M, width: ptp(xs), radius: r / Math.max(xs.length, 1), notes }; }
     const c = mean(V), W = every(V, Math.floor(count(V) / 50000)).map((x, i) => x - c[i % 3]), n = smallestAxis(W), out = []; let err;
     for (const s of [1, -1]) { const h = along(W, mul(n, s)), top = amax(h); let k = 0; for (const x of h) if (x > top - .3) k++;
       try { out.push([k / h.length, arch(V, mul(n, s))]); } catch (e) { if (!(e instanceof MountError)) throw e; err = e; } }
     if (!out.length) throw err;
     return out.reduce((A, B) => B[0] < A[0] ? B : A)[1];
   }
-  const turn = M => M.map(r => [-r[0], r[1], -r[2], r[3]]);
   function locate(upper, lower) {      // upper, lower: {V, F} 또는 null. ({upper: 틀, lower: 틀}, 안내 글)
     if (upper && lower) {
       const U = upper.V, L = lower.V, N = near(U, L);
@@ -302,7 +402,7 @@ const Mount = (() => {
         const c = mean(N), n = smallestAxis(N.map((x, i) => x - c[i % 3])), f = [facing(upper.V, upper.F), facing(lower.V, lower.F)];
         let g = sub(mean(L), mean(U));
         if (f[0]) g = f[1] ? sub(f[0], f[1]) : f[0]; else if (f[1]) g = mul(f[1], -1);
-        const a = arch(U, dot(n, g) > 0 ? n : mul(n, -1)); return [{ upper: a.M, lower: a.M }, a.notes];
+        const e = dot(n, g) > 0 ? n : mul(n, -1), [M, notes] = best(upper, lower, e, () => arch(U, e)); return [{ upper: M, lower: M }, notes];
       }
       const a = single(upper.V, upper.F);
       return [{ upper: a.M, lower: a.M }, a.notes.concat(['상악과 하악이 서로 맞닿아 있지 않아요. 두 파일의 상대 위치는 바꾸지 않고 상악 기준으로 함께 올렸어요.'])];
@@ -339,7 +439,7 @@ const Mount = (() => {
     if (U && L && guess) { const [i, w] = guessJaws(names, [U, L]); if (i === 1) { up = L; lo = U; swapped = true; } why = w; }
     const [f, notes] = locate(up, lo); return { M: f.upper || f.lower, notes, swapped, why };
   }
-  return { locate, guessJaws, inv, job, MountError, UPPER, LOWER };
+  return { locate, guessJaws, inv, job, toothArea, MountError, UPPER, LOWER };
 })();
 if (typeof module !== 'undefined') module.exports = Mount;
 if (typeof window === 'undefined' && typeof importScripts === 'function')   // 따로 도는 일꾼(Worker)으로 불렸을 때: 화면이 멈추지 않게 여기서 계산한다

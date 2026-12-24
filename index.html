@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <title>OnDento</title>
 <style>
+#jawGs button:disabled { opacity: .4; }
 :root { --L: calc(env(safe-area-inset-left) + 10px); --R: calc(env(safe-area-inset-right) + 10px); --main: #1f456b; --soft: #dde8f4; --ink: #131920; --sub: #4f5861; --line: #d3dce6; --glass: rgba(246,250,255,.84); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }    /* iOS가 긴 글(파일 이름)만 저절로 키우지 않게 */
@@ -161,6 +162,7 @@ body.consult .msg { top: calc(env(safe-area-inset-top) + 12px); }
     <div class="note">상악과 하악은 함께 움직여서 서로의 위치는 바뀌지 않아요. 회전은 스캔의 가운데를 중심으로 돌아요.</div></div>
   <div class="note" id="aNote">상악·하악 스캔을 고르고 올리기를 누르면 교합평면과 정중선을 찾아 반조절성 교합기에 올려요. 두 스캔이 맞물려 있으면 그 관계 그대로 올라가요.</div></div>
 <div class="panel hidden" id="p-jaw"><div class="head"><h4>하악 움직여 보기</h4><button class="x">닫기</button></div>
+  <div class="r" id="jawGs"><button data-g="auto">자동</button><button data-g="pin">교합기 기준</button><button data-g="teeth">치아 접촉 기준</button></div>
   <div class="r" id="jawMs"><button data-m="open">벌리기</button><button data-m="protrusion">앞으로 (전방)</button><button data-m="right">오른쪽 (우측방)</button><button data-m="left">왼쪽 (좌측방)</button></div>
   <div class="r"><input type="range" id="jawX" min="0" max="1000" value="0"><span class="val" id="jawVal"></span></div>
   <div class="r"><button id="jawPlay">▶ 움직여 보기</button><button id="jawHome">다문 자리로</button></div>
@@ -255,7 +257,7 @@ let tool = null, pend = null, stroke = null, pen = '#e53935';
 const art = { orig: null, busy: false, hist: [], pts: null };      // 교합기에 올린 상태
 const clip = { on: false, axis: 'x', t: 0.5, flip: false, n: [1, 0, 0], d: 0 };
 let cmp = null, cmpOn = false, cmpMode = 'split', split = 0.5, cmpAlpha = 0.5, pickFor = 'main';
-const jawS = { m: 'open', x: 0, play: false, t0: 0 };   // x: 0(다문 자리)~1(최대)
+const jawS = { m: 'open', g: 'auto', x: 0, play: false, t0: 0 };   // x: 0(다문 자리)~1(최대)
 let sel = null, nextId = 1000;                  // 고른 객체 id, 파일로 더한 객체의 다음 id
 let spin = false, remote = false, rec = null, snapWant = null, pickStale = true, pickSig = '', pickBuf = null;
 
@@ -770,11 +772,11 @@ async function takeShared() {          // Android 공유 메뉴로 받은 파일
 
 // ---------------------------------------------------------------- 고르기: 손가락 아래의 3D 점
 let pfb = null, ptex = null, prb = null, pw = 0, ph = 0, jawK = '', jawM = null;
-function jawD() { const F = scene.jaw.motions[jawS.m], u = jawS.x * (F.length - 1), i = Math.min(F.length - 2, Math.floor(u)), t = u - i;
+function jawD() { const F = jawFrames(), u = jawS.x * (F.length - 1), i = Math.min(F.length - 2, Math.floor(u)), t = u - i;
   return F[i].map((v, k) => v + (F[i + 1][k] - v) * t); }
 function mat(o) {                       // 하악을 움직이는 중이면 교합기 움직임을 곱한다
   const j = scene.jaw; if (!j || !(jawS.x > 0) || !j.base[o.id] || !j.motions[jawS.m]) return o.M;
-  const k = jawS.m + jawS.x; if (k !== jawK) { jawK = k; jawM = jawD(); } return mmul(jawM, j.base[o.id]); }
+  const k = jawS.g + jawS.m + jawS.x; if (k !== jawK) { jawK = k; jawM = jawD(); } return mmul(jawM, j.base[o.id]); }
 function pickAll() {
   if (!pickStale && pickBuf && pw === canvas.width && ph === canvas.height) return;
   const w = canvas.width, h = canvas.height;
@@ -1036,17 +1038,124 @@ async function loadCmp(b, name) {
 function dropCmp() { if (cmp) for (const m of cmp.meshes.values()) drop(m); cmp = null; cmpOn = false; dirty = true; }
 
 // 하악 움직여 보기
+// ---- 치아 접촉으로 움직이기: 컴퓨터의 articulator.py(Contact, solve, choose)를 옮긴 것.
+// 좌표는 교합기 기준: 원점은 좌우 관절구의 가운데, X는 환자 왼쪽, Y는 위, Z는 앞.
+const JG = .2, JA0 = -60, JNA = 600, JNR = 800, JPIN = [0, 24.56, 125.97], JRAD = Math.PI / 180;
+const JWHY = { front: '앞니나 견치가 유도하고 있어 치아 접촉을 따라요.', teeth: '치아가 유도하고 있어 치아 접촉을 따라요.',
+  back: '앞니가 유도하지 않고 구치만 닿아요. 교합기 수치(과로각과 절치유도판)로 움직여요.', none: '이 운동에서는 닿는 치아가 없어 교합기 수치(과로각과 절치유도판)로 움직여요.' };
+function jCondyles(s, m, p) {           // 관절구가 과로를 따라 p mm 갔을 때의 (오른쪽, 왼쪽) 관절구 자리
+  const w = s.width; let R = [-w / 2, 0, 0], L = [w / 2, 0, 0];
+  if (m === 'protrusion') { const a = s.sci_r * JRAD, b = s.sci_l * JRAD; R = [0, -p * Math.sin(a), p * Math.cos(a)]; L = [0, -p * Math.sin(b), p * Math.cos(b)];
+    const h = Math.sqrt(w * w - (R[1] - L[1]) ** 2 - (R[2] - L[2]) ** 2) / 2; R[0] = -h; L[0] = h; }
+  else if (m === 'right' || m === 'left') { const right = m === 'right', g = (right ? s.sci_l : s.sci_r) * JRAD, b = (right ? s.ben_l : s.ben_r) * JRAD, i = right ? s.iss_l : s.iss_r;
+    const t = Math.min(p, i), f = (p - t) * Math.cos(g), N = [w / 2 - t - f * Math.tan(b), -(p - t) * Math.sin(g), f], W = [N[0] - Math.sqrt(w * w - N[1] * N[1] - N[2] * N[2]), 0, 0];
+    if (right) { R = W; L = N; } else { R = [-N[0], N[1], N[2]]; L = [-W[0], 0, 0]; } }
+  return [R, L]; }
+function jAxis(R, L) {                  // 관절구를 잇는 축의 틀: e는 축, u는 위, f는 앞
+  let e = [L[0] - R[0], L[1] - R[1], L[2] - R[2]]; const n = Math.hypot(e[0], e[1], e[2]); e = e.map(v => v / n);
+  let f = [-e[0] * e[2], -e[1] * e[2], 1 - e[2] * e[2]]; const k = Math.hypot(f[0], f[1], f[2]); f = f.map(v => v / k);
+  return { e, f, u: [f[1] * e[2] - f[2] * e[1], f[2] * e[0] - f[0] * e[2], f[0] * e[1] - f[1] * e[0]], c: [(R[0] + L[0]) / 2, (R[1] + L[1]) / 2, (R[2] + L[2]) / 2] }; }
+function jPose(T, deg) { const c = Math.cos(deg * JRAD), s = Math.sin(deg * JRAD), { e, u, f, c: o } = T;   // 축 둘레로 deg만큼 벌린 하악의 이동(열 우선 16개)
+  return [e[0], e[1], e[2], 0, u[0] * c + f[0] * s, u[1] * c + f[1] * s, u[2] * c + f[2] * s, 0, f[0] * c - u[0] * s, f[1] * c - u[1] * s, f[2] * c - u[2] * s, 0, o[0], o[1], o[2], 1]; }
+function jPin(s, T) {                   // 절치핀 끝이 유도판에 닿는 각도
+  const p = [JPIN[0], JPIN[1] + s.pin, JPIN[2]]; let lo = -20, hi = 40;
+  for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2, c = Math.cos(m * JRAD), sn = Math.sin(m * JRAD), y = c * p[1] - sn * p[2], z = sn * p[1] + c * p[2];
+    const q = [0, 1, 2].map(i => T.c[i] + T.e[i] * p[0] + T.u[i] * y + T.f[i] * z);
+    const h = JPIN[1] - Math.max(Math.tan(s.incisal * JRAD) * Math.max(q[2] - JPIN[2], 0), Math.tan(s.lateral * JRAD) * Math.abs(q[0]));
+    if (q[1] - h > 0) lo = m; else hi = m; }
+  return (lo + hi) / 2; }
+function jPoints(L, B) {                // 객체들의 점(교합기 좌표)과 삼각형을 하나로
+  let nv = 0, nf = 0; for (const o of L) { const m = meshes.get(o.gid); nv += m.P.length; nf += m.F.length; }
+  const V = new Float64Array(nv), F = new Uint32Array(nf); let a = 0, b = 0;
+  for (const o of L) { const m = meshes.get(o.gid), P = m.P, M = mmul(B, o.M);
+    for (let i = 0; i < P.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2];
+      V[a + i] = M[0]*x + M[4]*y + M[8]*z + M[12]; V[a + i + 1] = M[1]*x + M[5]*y + M[9]*z + M[13]; V[a + i + 2] = M[2]*x + M[6]*y + M[10]*z + M[14]; }
+    for (let i = 0; i < m.F.length; i++) F[b + i] = m.F[i] + a / 3;
+    a += P.length; b += m.F.length; }
+  return { V, F }; }
+function jContact(up, lo, A) {          // 다문 자리에서 한 번 준비한다: 하악 윗면의 높이 지도(축 둘레 각도)와 상악의 점
+  const B = rigidInv(A), U = jPoints(up, B).V, { V, F } = jPoints(lo, B), n = V.length / 3;
+  const Q = new Float64Array(V.length); for (let i = 0; i < V.length; i += 3) { Q[i] = (V[i] - JA0) / JG; Q[i + 1] = Math.hypot(V[i + 1], V[i + 2]) / JG; Q[i + 2] = Math.atan2(V[i + 1], V[i + 2]); }
+  const H = new Float32Array(JNA * JNR).fill(NaN);
+  for (let t = 0; t < F.length; t += 3) { const a = F[t] * 3, b = F[t + 1] * 3, c = F[t + 2] * 3;
+    const ax = Q[a], ay = Q[a + 1], bx = Q[b], by = Q[b + 1], cx = Q[c], cy = Q[c + 1], den = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+    if (Math.abs(den) < 1e-12) continue;
+    const i1 = Math.min(JNA - 1, Math.floor(Math.max(ax, bx, cx))), j1 = Math.min(JNR - 1, Math.floor(Math.max(ay, by, cy)));
+    for (let i = Math.max(0, Math.ceil(Math.min(ax, bx, cx))); i <= i1; i++) for (let j = Math.max(0, Math.ceil(Math.min(ay, by, cy))); j <= j1; j++) {
+      const v = ((i - ax) * (cy - ay) - (cx - ax) * (j - ay)) / den, w = ((bx - ax) * (j - ay) - (i - ax) * (by - ay)) / den;
+      if (v < -1e-9 || w < -1e-9 || v + w > 1 + 1e-9) continue;
+      const h = Q[a + 2] + v * (Q[b + 2] - Q[a + 2]) + w * (Q[c + 2] - Q[a + 2]), k = i * JNR + j;
+      if (!(H[k] >= h)) H[k] = h; } }
+  const C = { U, H, rest: 0 }, T0 = jAxis(...jCondyles({ width: 100 }, 'center', 0)); let r = jClear(C, T0);
+  for (let k = 0; k < 30 && r && r[0] < -1e-6; k++) {       // 다문 자리에서 이미 겹친 곳은 '닿아 있는 것'으로 본다: 겹친 만큼 그 자리의 지도를 낮춘다
+    for (let n = 0; n < U.length; n += 3) { const gx = (U[n] - JA0) / JG, gy = Math.hypot(U[n + 1], U[n + 2]) / JG, i = Math.floor(gx), j = Math.floor(gy);
+      if (i < 0 || j < 0 || i >= JNA - 1 || j >= JNR - 1) continue;
+      const q = i * JNR + j, a = gx - i, b = gy - j, h = (1 - a) * ((1 - b) * H[q] + b * H[q + 1]) + a * ((1 - b) * H[q + JNR] + b * H[q + JNR + 1]);
+      if (h !== h) continue; const d = Math.atan2(U[n + 1], U[n + 2]) - h; if (d < 0) { H[q] += d; H[q + 1] += d; H[q + JNR] += d; H[q + JNR + 1] += d; } }
+    r = jClear(C, T0); }
+  C.rest = r ? r[0] : NaN; C.any = !!r; return C; }
+function jClear(C, T) {                 // 관절구가 T에 있을 때 상악 점 가운데 하악까지 남은 각도가 가장 작은 것 -> [각도, 점 번호]
+  const { U, H } = C, { e, u, f, c } = T; let best = Infinity, at = -1;
+  for (let n = 0; n < U.length; n += 3) { const x = U[n] - c[0], y = U[n + 1] - c[1], z = U[n + 2] - c[2];
+    const gx = (x * e[0] + y * e[1] + z * e[2] - JA0) / JG, uu = x * u[0] + y * u[1] + z * u[2], ff = x * f[0] + y * f[1] + z * f[2], gy = Math.hypot(uu, ff) / JG;
+    const i = Math.floor(gx), j = Math.floor(gy); if (i < 0 || j < 0 || i >= JNA - 1 || j >= JNR - 1) continue;
+    const k = i * JNR + j, p = gx - i, q = gy - j, h = (1 - p) * ((1 - q) * H[k] + q * H[k + 1]) + p * ((1 - q) * H[k + JNR] + q * H[k + JNR + 1]);
+    if (h !== h) continue; const d = Math.atan2(uu, ff) - h; if (d < best) { best = d; at = n; } }
+  return at < 0 ? null : [best, at]; }
+function jAlong(U) {                    // (x, z) -> 정중선에서 치열궁을 따라 잰 거리 mm. 치아 쪽(상악의 아래 6 mm)의 점으로 치열궁을 잡는다
+  const st = Math.max(1, Math.floor(U.length / 3 / 60000)) * 3, ys = []; for (let i = 0; i < U.length; i += st) ys.push(U[i + 1]);
+  ys.sort((a, b) => a - b); const top = ys[Math.floor(ys.length * .02)] + 6, P = [], zs = [];
+  for (let i = 0; i < U.length; i += st) if (U[i + 1] < top) { P.push([U[i], U[i + 2]]); zs.push(U[i + 2]); }
+  zs.sort((a, b) => a - b); const z0 = zs[Math.floor(zs.length * .25)], bins = Array.from({ length: 89 }, () => []);
+  for (const [x, z] of P) bins[Math.round((Math.atan2(x, z - z0) / JRAD + 176) / 4)]?.push(Math.hypot(x, z - z0));
+  const m = bins.map(b => b.length > 3 ? b.sort((a, c) => a - c)[b.length >> 1] : NaN), ok = m.map((v, i) => v === v ? i : -1).filter(i => i >= 0);
+  if (!ok.length) return () => NaN;
+  for (let i = 0; i < 89; i++) if (m[i] !== m[i]) { const a = ok.filter(k => k < i).pop(), b = ok.find(k => k > i); m[i] = a === undefined ? m[b] : b === undefined ? m[a] : m[a] + (m[b] - m[a]) * (i - a) / (b - a); }
+  const s = [0]; for (let i = 1; i < 89; i++) { const a = (-176 + 4 * i) * JRAD, b = a - 4 * JRAD; s.push(s[i - 1] + Math.hypot(m[i] * Math.sin(a) - m[i - 1] * Math.sin(b), m[i] * Math.cos(a) - m[i - 1] * Math.cos(b))); }
+  return (x, z) => { const t = Math.min(88, Math.max(0, (Math.atan2(x, z - z0) / JRAD + 176) / 4)), i = Math.min(87, Math.floor(t)); return s[i] + (s[i + 1] - s[i]) * (t - i) - s[44]; }; }
+function jawTeeth() { const j = scene.jaw, t = j && j.teeth, pick = L => (L || []).map(id => scene.objects.find(o => o.id === id)).filter(o => o && meshes.get(o.gid));
+  if (!j || !j.frame || !j.setup || !t) return null; const up = pick(t.upper), lo = pick(t.lower); return up.length && lo.length ? [up, lo] : null; }
+function jawModes() {                   // 치아 접촉 기준과 자동 기준의 움직임 표. 벌리기는 교합기 기준과 같다
+  const j = scene.jaw, s = j.setup, A = j.frame, Ai = rigidInv(A), [up, lo] = jawTeeth(), C = jContact(up, lo, A); if (!C.any) return null;
+  const where = jAlong(C.U);
+  const pose = (m, p) => { const T = jAxis(...jCondyles(s, m, p)), h = jClear(C, T);
+    return { D: mmul(mmul(A, jPose(T, h ? (C.rest - h[0]) / JRAD : jPin(s, T))), Ai), hit: !!h, at: h ? where(C.U[h[1]], C.U[h[1] + 2]) : NaN }; };
+  const teeth = { open: j.motions.open }, auto = { open: j.motions.open }, why = {};
+  for (const m of ['protrusion', 'right', 'left']) { const N = j.motions[m].length - 1; teeth[m] = [];
+    for (let i = 0; i <= N; i++) teeth[m].push(pose(m, j.max[m] * i / N).D);
+    let n = 0, hit = 0, front = 0;
+    for (let p = .5; p <= 4 + 1e-9; p += .25) { const f = pose(m, p); n++; if (f.hit && isFinite(f.at)) { hit++; if (Math.abs(f.at) < 22.5) front++; } }
+    const use = m === 'protrusion' ? front / n > .5 : hit / n > .5;
+    why[m] = use ? (front / n > .5 ? 'front' : 'teeth') : m === 'protrusion' && hit / n > .5 ? 'back' : 'none'; auto[m] = use ? teeth[m] : j.motions[m]; }
+  return { teeth, auto, why }; }
+async function jawReady() {             // 치아 접촉이 필요한 기준이면 표를 만들어 둔다(스캔이 움직였으면 다시)
+  const j = scene.jaw, T = j && jawS.g !== 'pin' && jawS.m !== 'open' && jawTeeth(); if (!T) return;
+  const key = T.flat().map(o => o.id + ':' + o.M.join()).join('|'); if (j.modesKey === key) return;
+  say('치아 접촉을 계산하는 중이에요…', 0); await new Promise(r => setTimeout(r, 40));
+  try { j.modes = jawModes(); } catch (e) { console.error(e); j.modes = null; }
+  j.modesKey = key; jawK = ''; say(j.modes ? '치아 접촉을 계산했어요.' : '위아래로 마주 보는 치아가 없어 교합기 기준으로 움직여요.', j.modes ? 1200 : 4000); }
+function jawFrames() { const j = scene.jaw, t = jawS.g !== 'pin' && j.modes && j.modes[jawS.g]; return (t && t[jawS.m]) || j.motions[jawS.m]; }
 function jawUI() {
   const j = scene.jaw; if (!j) return;
   document.querySelectorAll('#jawMs button').forEach(b => b.classList.toggle('on', b.dataset.m === jawS.m));
   $('jawX').value = Math.round(jawS.x * 1000); const mm = jawS.x * j.max[jawS.m];
   $('jawVal').textContent = (jawS.m === 'open' ? '절치핀 ' : '과두 ') + mm.toFixed(1) + ' mm';
-  $('jawNote').textContent = j.phone ? '휴대폰 교합기의 평균 수치(시상과로각 30°, 베넷각 15°, 절치유도 0°)대로 움직여요. 치아 접촉은 계산하지 않아요.' : '컴퓨터 교합기의 수치(과로각·베넷각·절치 유도)대로 움직여요. 휴대폰에서는 치아 접촉은 계산하지 않아요.';
+  const can = !!jawTeeth(), g = can ? jawS.g : 'pin', open = jawS.m === 'open', md = j.modes && j.modesKey ? j.modes : null;
+  document.querySelectorAll('#jawGs button').forEach(b => { b.classList.toggle('on', b.dataset.g === g); b.disabled = !can && b.dataset.g !== 'pin'; });
+  const nums = j.phone ? '휴대폰 교합기의 평균 수치(시상과로각 30°, 베넷각 15°, 절치유도 0°)' : '컴퓨터 교합기의 수치(과로각·베넷각·절치 유도)';
+  $('jawNote').textContent = !can ? nums + '대로 움직여요. 치아 접촉 기준과 자동은 상악과 하악 스캔이 모두 교합기에 올라가 있을 때 쓸 수 있어요.'
+    : open ? '벌리기는 어느 기준에서나 관절축 둘레로 벌려요.'
+    : g === 'pin' ? '교합기 기준: ' + nums + '대로만 움직여요. 치아가 부딪혀도 그대로 지나가요.'
+    : !md ? '치아 접촉을 아직 계산하지 않았어요.'
+    : g === 'teeth' ? '치아 접촉 기준: 관절구는 과로 방향으로 나가고, 그때그때 닿는 치아 면이 하악을 유도해요. 절치핀은 무시해요.'
+    : '자동: ' + JWHY[md.why[jawS.m]];
   $('jawPlay').textContent = jawS.play ? '■ 멈추기' : '▶ 움직여 보기'; $('jawPlay').classList.toggle('on', jawS.play);
 }
-document.querySelectorAll('#jawMs button').forEach(b => b.onclick = () => { jawS.m = b.dataset.m; if (!jawS.play && !(jawS.x > 0)) jawS.x = 0.6; jawUI(); dirty = true; dockUI(); });
-$('jawX').oninput = () => { jawS.play = false; jawS.x = $('jawX').value / 1000; jawUI(); dirty = true; dockUI(); };
-$('jawPlay').onclick = () => { jawS.play = !jawS.play; jawS.t0 = performance.now(); if (!jawS.play) jawS.x = 0; jawUI(); dirty = true; dockUI(); };
+const jawGo = () => { jawUI(); dirty = true; dockUI(); jawReady().then(() => { jawUI(); dirty = true; }); };
+document.querySelectorAll('#jawMs button').forEach(b => b.onclick = () => { jawS.m = b.dataset.m; if (!jawS.play && !(jawS.x > 0)) jawS.x = 0.6; jawGo(); });
+document.querySelectorAll('#jawGs button').forEach(b => b.onclick = () => { jawS.g = b.dataset.g; jawK = ''; jawGo(); });
+$('jawX').oninput = () => { jawS.play = false; jawS.x = $('jawX').value / 1000; jawGo(); };
+$('jawPlay').onclick = () => { jawS.play = !jawS.play; jawS.t0 = performance.now(); if (!jawS.play) jawS.x = 0; jawGo(); };
 $('jawHome').onclick = () => { jawS.play = false; jawS.x = 0; jawUI(); dirty = true; dockUI(); };
 
 // 교합기에 올리기: 컴퓨터의 자동 마운팅(mount.js)으로 교합평면과 정중선을 찾아 반조절성 교합기의 절치점 틀에 맞춘다.
@@ -1171,7 +1280,7 @@ $('aGo').onclick = async () => {
   const L = scans(), U = L.find(o => String(o.id) === $('aUp').value), W = L.find(o => String(o.id) === $('aLo').value);
   if (!U && !W) return say('상악이나 하악 스캔을 골라 주세요.', 3000);
   if (U && U === W) return say('상악과 하악에 서로 다른 스캔을 골라 주세요.', 3000);
-  art.busy = true; artUI(); say('교합평면과 정중선을 찾는 중이에요… (몇 초 걸려요)', 0);
+  art.busy = true; artUI(); say('교합평면과 정중선을 찾는 중이에요… (10초쯤 걸릴 수 있어요)', 0);
   try {
     if (art.orig) for (const o of scans()) if (art.orig[o.id]) o.M = art.orig[o.id];      // 다시 올릴 때는 처음 자리에서 다시 찾는다
     let failed = null;
@@ -1191,7 +1300,7 @@ $('aGo').onclick = async () => {
     art.orig = {}; art.hist = []; for (const o of [up, lo]) if (o) { art.orig[o.id] = orig[o.id] || o.M; o.M = mmul(D, art.orig[o.id]); }
     const ids = {}; for (const [g, m] of a.meshes) meshes.set(g, m);
     for (const o of a.objects) { ids[o.id] = nextId; scene.objects.push({ ...o, id: nextId++, art: true }); }
-    const j = meta.jaw, jaw = { phone: true, ids: [], base: {}, motions: j.motions, max: j.max };
+    const j = meta.jaw, jaw = { phone: true, ids: [], base: {}, motions: j.motions, max: j.max, frame: j.frame, setup: j.setup, teeth: { upper: up ? [up.id] : [], lower: lo ? [lo.id] : [] } };
     for (const id of j.ids) { jaw.ids.push(ids[id]); jaw.base[ids[id]] = j.base[id]; }
     if (lo) { jaw.ids.push(lo.id); jaw.base[lo.id] = lo.M; }
     scene.jaw = jaw; jawS.x = 0; jawS.play = false;
