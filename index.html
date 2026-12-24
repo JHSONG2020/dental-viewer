@@ -98,6 +98,9 @@ body.consult .bar, body.consult .dock, body.consult .orient, body.consult .panel
 .orow button { min-height: 30px; padding: 2px 8px; font-size: 13px; }
 body.consult .objs { display: none !important; }
 @media (max-width: 640px) { body.tooling .objs { display: none; } }
+#p-art.fixing > .r:not(#aFix), #p-art.fixing > #aNote { display: none; }
+.nudge { display: grid; grid-template-columns: auto repeat(3, 1fr); gap: 5px 6px; align-items: center; margin: 6px 0; font-size: 13px; }
+.nudge b { text-align: center; } .nudge .pm { display: flex; gap: 4px; } .nudge .pm button { flex: 1; min-height: 36px; padding: 2px 0; font-size: 17px; font-weight: 600; }
 #p-section .gonly { display: none; } #p-section.grid button.gonly { display: inline-block; }
 #g2 { position: static; inset: auto; height: auto; width: 100%; flex: 1; min-height: 120px; border: 1px solid var(--line); border-radius: 10px; background: white; touch-action: none; }
 #p-section.grid { display: flex; flex-direction: column; max-height: none; overflow: hidden; top: calc(env(safe-area-inset-top) + 62px); }
@@ -150,6 +153,12 @@ body.consult .msg { top: calc(env(safe-area-inset-top) + 12px); }
   <div class="r"><span class="lab">상악</span><select id="aUp"></select></div>
   <div class="r"><span class="lab">하악</span><select id="aLo"></select></div>
   <div class="r"><button id="aGo" class="main">교합기에 올리기</button><button id="aMove" class="hidden">하악 움직이기</button><button id="aOff" class="hidden">교합기 빼기</button></div>
+  <div class="r hidden" id="aFix"><button id="aPts">3점으로 맞추기</button><button id="aHand">손으로 옮기기</button><button id="aBack" disabled>한 단계 되돌리기</button></div>
+  <div class="hidden" id="aPtsBox"><div class="note" id="aPtsNote"></div><div class="r"><button id="aPtsUndo">마지막 점 지우기</button><button id="aPtsStop">그만두기</button></div></div>
+  <div class="hidden" id="aHandBox">
+    <div class="r" id="aStep"><span class="lab" style="width:auto">한 번에</span><button data-s="0.2,0.5">0.2 mm · 0.5°</button><button data-s="1,2" class="on">1 mm · 2°</button><button data-s="5,10">5 mm · 10°</button></div>
+    <div class="nudge" id="aNudge"></div>
+    <div class="note">상악과 하악은 함께 움직여서 서로의 위치는 바뀌지 않아요. 회전은 스캔의 가운데를 중심으로 돌아요.</div></div>
   <div class="note" id="aNote">상악·하악 스캔을 고르고 올리기를 누르면 교합평면과 정중선을 찾아 반조절성 교합기에 올려요. 두 스캔이 맞물려 있으면 그 관계 그대로 올라가요.</div></div>
 <div class="panel hidden" id="p-jaw"><div class="head"><h4>하악 움직여 보기</h4><button class="x">닫기</button></div>
   <div class="r" id="jawMs"><button data-m="open">벌리기</button><button data-m="protrusion">앞으로 (전방)</button><button data-m="right">오른쪽 (우측방)</button><button data-m="left">왼쪽 (좌측방)</button></div>
@@ -243,6 +252,7 @@ const local = new Map();           // id -> {visible, opacity} 휴대폰에서�
 const cam = { pos: [0, 0, 100], focal: [0, 0, 0], up: [0, 1, 0], angle: 30, ortho: false };
 const marks = [], strokes = [];                 // 잰 거리 {a, b}, 그린 선 {c: 색, p: [3D 점 또는 null(끊김)]}
 let tool = null, pend = null, stroke = null, pen = '#e53935';
+const art = { orig: null, busy: false, hist: [], pts: null };      // 교합기에 올린 상태
 const clip = { on: false, axis: 'x', t: 0.5, flip: false, n: [1, 0, 0], d: 0 };
 let cmp = null, cmpOn = false, cmpMode = 'split', split = 0.5, cmpAlpha = 0.5, pickFor = 'main';
 const jawS = { m: 'open', x: 0, play: false, t0: 0 };   // x: 0(다문 자리)~1(최대)
@@ -469,7 +479,7 @@ canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointer
     down = { x: e.clientX, y: e.clientY, t: Date.now(), moved: false };
     divDrag = !!(cmp && cmpOn && cmpMode === 'split' && Math.abs(e.clientX - split * canvas.clientWidth) < 26);
     if (!divDrag && tool === 'draw') { stroke = { c: pen, p: [pickAt(e.clientX, e.clientY)] }; strokes.push(stroke); dirty = true; }
-    else if (!divDrag && tool !== 'measure') { const now = Date.now(); if (now - tapAt < 300) { fit(); touched(); } tapAt = now; }
+    else if (!divDrag && tool !== 'measure' && tool !== 'art3') { const now = Date.now(); if (now - tapAt < 300) { fit(); touched(); } tapAt = now; }
   } else { if (stroke) { if (stroke.p.filter(Boolean).length < 2) strokes.splice(strokes.indexOf(stroke), 1); stroke = null; dirty = true; } down = null; divDrag = false; }
   closePanels(); });
 canvas.addEventListener('pointermove', e => {
@@ -489,6 +499,7 @@ canvas.addEventListener('pointermove', e => {
 canvas.addEventListener('pointerup', e => {
   if (nav) return;
   if (pts.size === 1 && tool === 'measure' && down && !down.moved && !divDrag && Date.now() - down.t < 600) measureTap(e.clientX, e.clientY);
+  if (pts.size === 1 && tool === 'art3' && down && !down.moved && Date.now() - down.t < 600) artTap(e.clientX, e.clientY);
   if (stroke && pts.size === 1) { if (stroke.p.filter(Boolean).length < 2) strokes.splice(strokes.indexOf(stroke), 1); stroke = null; dirty = true; }
   divDrag = false; });
 const up = e => { pts.delete(e.pointerId); last = null; nav = false; };
@@ -511,12 +522,13 @@ function views() {
     b.onclick = () => lookFrom(k); box.appendChild(b); }
 }
 function hex(c) { return '#' + c.map(x => Math.round(Math.min(1, Math.max(0, x)) * 255).toString(16).padStart(2, '0')).join(''); }
-function objHead() { const n = scene.objects.filter(o => !o.ghost).length; $('ocount').textContent = n ? n + '개' : '';
+function objHead() { const n = scene.objects.filter(o => !o.ghost && !o.art).length + (scene.objects.some(o => o.art) ? 1 : 0); $('ocount').textContent = n ? n + '개' : '';
   $('oFold').textContent = $('objs').classList.contains('fold') ? '펴기' : '접기'; $('oAll').classList.toggle('hidden', live || !n); }
 function rows() {
   const box = $('rows'); box.innerHTML = '';
-  const list = scene.objects.filter(o => !o.ghost);
-  $('objs').classList.toggle('hidden', !list.length);
+  const parts = scene.objects.filter(o => o.art && !o.ghost);      // 교합기는 부품마다가 아니라 한 줄로 보인다
+  const list = scene.objects.filter(o => !o.ghost && !o.art);
+  $('objs').classList.toggle('hidden', !(list.length || parts.length));
   if (sel !== null && !list.some(o => o.id === sel)) sel = null;
   for (const o of list) {
     const s = state(o), r = document.createElement('div'); r.className = 'orow' + (o.id === sel ? ' sel' : '');
@@ -528,6 +540,17 @@ function rows() {
     b.onclick = () => { const v = !state(o).visible; local.set(o.id, { ...(local.get(o.id) || {}), visible: v }); b.textContent = v ? '보임' : '숨김'; b.classList.toggle('on', v); dirty = true; secDirty(); };
     r.querySelector('.name').onclick = () => { sel = sel === o.id ? null : o.id; rows(); dirty = true; };
     const d = r.querySelector('.del'); if (d) d.onclick = () => { if (confirm(`'${o.name}'을(를) 화면에서 뺄까요?\n(보관함의 파일은 그대로예요)`)) removeObj(o); };
+    box.appendChild(r);
+  }
+  if (parts.length) {
+    const r = document.createElement('div'); r.className = 'orow';
+    r.innerHTML = `<span class="dot" style="background:${hex(parts[0].color)}"></span><span class="name">교합기</span><input type="range" min="0" max="100" title="투명도"><button class="eye"></button>` + (live ? '' : '<button class="del" title="교합기 빼기">✕</button>');
+    const sl = r.querySelector('input'), b = r.querySelector('.eye'), all = f => { for (const o of parts) local.set(o.id, { ...(local.get(o.id) || {}), ...f(o) }); dirty = true; pickStale = true; secDirty(); };
+    const seen = () => parts.some(o => state(o).visible), show = () => { const v = seen(); b.textContent = v ? '보임' : '숨김'; b.classList.toggle('on', v); };
+    sl.value = Math.round(Math.max(...parts.map(o => state(o).opacity / (o.opacity || 1))) * 100); show();
+    sl.oninput = () => all(o => ({ opacity: o.opacity * sl.value / 100 }));       // 반투명한 교합판은 그 비율을 지킨다
+    b.onclick = () => { const v = !seen(); all(() => ({ visible: v })); show(); };
+    const d = r.querySelector('.del'); if (d) d.onclick = () => { if (confirm('교합기를 뺄까요?\n스캔은 처음 자리로 돌아가요.')) $('aOff').onclick(); };
     box.appendChild(r);
   }
   objHead();
@@ -545,7 +568,7 @@ $('oAll').onclick = () => { if (!confirm('화면의 객체를 모두 뺄까요?\
 
 // ---------------------------------------------------------------- 파일과 보관함 (컴퓨터 없이 보기)
 function clearAll() { for (const m of meshes.values()) drop(m); meshes.clear(); local.clear(); scene = { objects: [], views: {} }; ver = -1; sel = null;
-  marks.length = 0; strokes.length = 0; pend = null; jawS.x = 0; jawS.play = false; art.orig = null; }
+  marks.length = 0; strokes.length = 0; pend = null; jawS.x = 0; jawS.play = false; art.orig = null; art.hist = []; art.pts = null; }
 function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento</h2>
     <ol><li>위의 <b>파일</b> → <b>파일 열기</b>를 눌러요.</li>
     <li>휴대폰에 저장된 <b>STL·PLY·OBJ·dmv</b> 파일을 골라요. 여러 개를 한 번에 골라도 돼요.<br><span class="s">메일 첨부는 먼저 「파일에 저장」해 두세요.</span></li>
@@ -808,6 +831,12 @@ function drawOverlay() {
     oc.beginPath(); oc.moveTo(a[0], a[1]); oc.lineTo(b[0], b[1]); oc.strokeStyle = 'white'; oc.lineWidth = 5; oc.stroke(); oc.strokeStyle = '#1f456b'; oc.lineWidth = 2.5; oc.stroke();
     dotAt(a); dotAt(b); pill(len(sub(m.a, m.b)).toFixed(2) + ' mm', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 18); }
   if (pend) { const q = toScreen(pend); if (q) dotAt(q); }
+  if (art.pts) { const two = art.pts.length >= 3;      // 지금 찍는 쪽의 점만 그린다
+    if (two && art.meta) { const I = art.meta.incisal, p0 = [I[12], I[13], I[14]], a = toScreen(p0), b = toScreen(add(p0, mul([I[4], I[5], I[6]], 55)));      // 교합판의 정중선과 절치점
+      if (a && b) { oc.setLineDash([7, 6]); oc.beginPath(); oc.moveTo(a[0], a[1]); oc.lineTo(b[0], b[1]); oc.strokeStyle = '#1f456b'; oc.lineWidth = 2; oc.stroke(); oc.setLineDash([]);
+        oc.beginPath(); oc.arc(a[0], a[1], 4, 0, 7); oc.fillStyle = '#1f456b'; oc.fill(); pill('앞니 끝 자리 · 점선은 정중선', a[0], a[1] + 22); } }
+    art.pts.forEach((p, i) => { if ((i >= 3) !== two) return; const q = toScreen(p); if (!q) return; oc.beginPath(); oc.arc(q[0], q[1], 6.5, 0, 7); oc.fillStyle = two ? '#1f6fd6' : '#f08a24'; oc.fill(); oc.lineWidth = 2; oc.strokeStyle = 'white'; oc.stroke();
+      pill(String(i % 3 + 1), q[0], q[1] - 20); }); }
   if (cmp && cmpOn && cmpMode === 'split') { const x = split * W;
     oc.beginPath(); oc.moveTo(x, 0); oc.lineTo(x, H); oc.strokeStyle = 'white'; oc.lineWidth = 4; oc.stroke(); oc.strokeStyle = '#1f456b'; oc.lineWidth = 1.5; oc.stroke();
     oc.beginPath(); oc.arc(x, H * .5, 17, 0, 7); oc.fillStyle = '#1f456b'; oc.fill(); oc.fillStyle = 'white'; oc.font = '700 12px sans-serif'; oc.textAlign = 'center'; oc.textBaseline = 'middle'; oc.fillText('◀ ▶', x, H * .5);
@@ -827,7 +856,7 @@ function dockUI() {
   dockBtn('remote').classList.toggle('hidden', !live);
   if (!scene.jaw && panel === 'jaw') closePanel(); if (!live && panel === 'remote') closePanel();
 }
-function setTool(t) { tool = t; if (t !== 'measure') pend = null; if (stroke) stroke = null; dirty = true; }
+function setTool(t) { if (t !== 'art3' && art.pts) ptsStop(); tool = t; if (t !== 'measure') pend = null; if (stroke) stroke = null; dirty = true; }
 function openPanel(k) {
   closePanels(); for (const p of PANELS) $('p-' + p).classList.toggle('hidden', p !== k); panel = k;
   setTool(k === 'measure' || k === 'draw' ? k : null); document.body.classList.add('tooling');
@@ -1022,7 +1051,6 @@ $('jawHome').onclick = () => { jawS.play = false; jawS.x = 0; jawUI(); dirty = t
 
 // 교합기에 올리기: 컴퓨터의 자동 마운팅(mount.js)으로 교합평면과 정중선을 찾아 반조절성 교합기의 절치점 틀에 맞춘다.
 // 스캔 둘은 같은 변환으로 움직여 서로의 관계는 그대로다. 계산은 휴대폰 안에서만 하고 어디에도 보내지 않는다.
-const art = { orig: null, busy: false };
 const scans = () => scene.objects.filter(o => !o.ghost && !o.art);
 function artUI() {
   const L = scans(), up = $('aUp'), lo = $('aLo'), keep = [up.value, lo.value];
@@ -1039,6 +1067,10 @@ function artUI() {
   const on = scene.objects.some(o => o.art);
   $('aGo').textContent = art.busy ? '찾는 중…' : on ? '다시 올리기' : '교합기에 올리기'; $('aGo').disabled = art.busy;
   $('aMove').classList.toggle('hidden', !scene.jaw); $('aOff').classList.toggle('hidden', !on);
+  const fix = on && mounted().length > 0; $('aFix').classList.toggle('hidden', !fix); if (!fix) $('aHandBox').classList.add('hidden');
+  $('aPtsBox').classList.toggle('hidden', !art.pts); $('aPts').classList.toggle('on', !!art.pts); $('aHand').classList.toggle('on', !$('aHandBox').classList.contains('hidden'));
+  $('aBack').disabled = !art.hist.length;
+  $('p-art').classList.toggle('fixing', fix && (!!art.pts || !$('aHandBox').classList.contains('hidden')));      // 맞추는 동안에는 창을 작게
 }
 $('aUp').onchange = $('aLo').onchange = () => { art.guess = false; };
 function world(o) {                     // 화면 좌표의 점(Float64)과 삼각형
@@ -1057,11 +1089,82 @@ async function mountJob(job) {          // 따로 도는 일꾼에서 계산한�
   await new Promise(r => setTimeout(r, 60)); return Mount.job(job);
 }
 function artOff(restore = true) {
+  ptsStop();
   for (const o of scene.objects.filter(o => o.art)) { local.delete(o.id); const m = meshes.get(o.gid); if (m) drop(m); meshes.delete(o.gid); }
   scene.objects = scene.objects.filter(o => !o.art);
   if (restore && art.orig) for (const o of scene.objects) if (art.orig[o.id]) o.M = art.orig[o.id];
-  art.orig = null; if (scene.jaw && scene.jaw.phone) { scene.jaw = null; jawS.x = 0; jawS.play = false; }
+  art.orig = null; art.hist = []; if (scene.jaw && scene.jaw.phone) { scene.jaw = null; jawS.x = 0; jawS.play = false; }
 }
+// ---- 올린 자리 고치기: 상악·하악 스캔을 언제나 함께 움직인다
+const mounted = () => scene.objects.filter(o => !o.art && art.orig && art.orig[o.id]);
+function boxOf(L) { const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9];
+  for (const o of L) { const m = meshes.get(o.gid); if (!m) continue; const P = m.P, n = Math.max(1, Math.floor(P.length / 3 / 4000)) * 3;
+    for (let i = 0; i < P.length; i += n) { const q = xform(o.M, [P[i], P[i + 1], P[i + 2]]); for (let k = 0; k < 3; k++) { a[k] = Math.min(a[k], q[k]); b[k] = Math.max(b[k], q[k]); } } }
+  return [a, b]; }
+function artMove(D, keep = true) {
+  const L = mounted(); if (!L.length) return;
+  jawS.x = 0; jawS.play = false;
+  if (keep) { art.hist.push(L.map(o => [o, o.M])); if (art.hist.length > 60) art.hist.shift(); }
+  for (const o of L) { o.M = mmul(D, o.M); if (scene.jaw && scene.jaw.base[o.id]) scene.jaw.base[o.id] = o.M; }
+  dirty = true; pickStale = true; secDirty(); artUI();
+}
+$('aBack').onclick = () => { const h = art.hist.pop(); if (!h) return; jawS.x = 0; jawS.play = false;
+  for (const [o, M] of h) { o.M = M; if (scene.jaw && scene.jaw.base[o.id]) scene.jaw.base[o.id] = M; }
+  dirty = true; pickStale = true; secDirty(); artUI(); };
+// 세 점(정중부, 양쪽 제1대구치)이 만드는 틀: 원점은 세 점의 가운데, Z는 세 점 평면의 법선(z 쪽), Y는 대구치 가운데에서 정중부 쪽.
+// 법선의 방향을 따로 정하므로 대구치를 어느 쪽부터 누르든 좌우가 뒤집히지 않는다.
+function triFrame(p, z) { const c = mul(add(add(p[0], p[1]), p[2]), 1 / 3); let n = norm(cross(sub(p[1], p[0]), sub(p[2], p[0]))); if (dot(n, z) < 0) n = mul(n, -1);
+  let y = sub(p[0], mul(add(p[1], p[2]), .5)); y = norm(sub(y, mul(n, dot(y, n)))); const x = cross(y, n);
+  return [x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, n[0], n[1], n[2], 0, c[0], c[1], c[2], 1]; }
+const PT = ['정중부(앞니 사이)', '한쪽 제1대구치', '반대쪽 제1대구치'], PLATE = '교합판';
+function ptsNote() { const n = art.pts.length, k = n % 3;
+  $('aPtsNote').innerHTML = n < 3 ? `<b>① ${art.up ? '상악' : '하악'} 스캔</b>의 교합면에서 <b>${PT[k]}</b>를 눌러 주세요. (${n + 1} / 6)<br>누르기 쉽게 이 스캔만 보이게 했어요. 돌리고 확대해도 돼요.`
+    : `<b>② 교합판</b>에서 그 점이 놓일 자리를 같은 순서로 눌러 주세요. 지금은 <b>${PT[k]}</b> 자리예요. (${n + 1} / 6)<br>교합판만 보이게 했어요.`; }
+function ptsShow(phase) {              // 1: 찍을 스캔만, 2: 교합판만, 0: 원래대로
+  const plate = scene.objects.filter(o => o.art && o.name === PLATE), L = mounted(), one = L.find(o => String(o.id) === $('aUp').value) || L[0];
+  for (const o of scene.objects) { if (o.ghost) continue; const l = { ...(local.get(o.id) || {}) };
+    if (phase) { if (!('was' in l)) l.was = state(o).visible; l.visible = phase === 1 ? o === one : plate.length ? plate.includes(o) : !!o.art; }
+    else if ('was' in l) { l.visible = l.was; delete l.was; } else continue;
+    local.set(o.id, l); }
+  rows(); dirty = true; pickStale = true; secDirty();
+  if (!phase) return fit();
+  lookFrom(phase === 1 && art.up ? 'Bottom' : 'Top'); artUI();
+  const h = $('p-art').offsetHeight + 70, H = canvas.clientHeight; if (h < H * .7) { zoom(Math.max(.55, 1 - h / H)); pan(0, -h / 2); } }      // 아래의 창에 가리지 않게 위쪽에 둔다
+function ptsStart() { const L = mounted(); if (!L.length) return; jawS.x = 0; jawS.play = false; setTool('art3'); art.pts = []; art.see = [0, 0, 0];
+  art.up = L.some(o => String(o.id) === $('aUp').value); $('aHandBox').classList.add('hidden'); ptsShow(1); artUI(); ptsNote(); }
+function ptsStop() { if (!art.pts) return; art.pts = null; ptsShow(0); if (tool === 'art3') tool = null; artUI(); dirty = true; }
+function artTap(x, y) {
+  const p = pickAt(x, y), flat = a => len(cross(sub(a[1], a[0]), sub(a[2], a[0]))) < 20; if (!p) return say(art.pts.length < 3 ? '스캔 위를 눌러 주세요.' : '교합판 위를 눌러 주세요.', 1500);
+  art.pts.push(p); dirty = true;
+  if (art.pts.length <= 3) art.see = add(art.see, FR.B[2]);      // 누를 때 바라본 쪽이 교합면 쪽이다
+  if (art.pts.length === 3) { if (flat(art.pts)) { art.pts.pop(); return say('세 점이 너무 가깝거나 한 줄에 있어요. 다시 눌러 주세요.', 3000); } ptsShow(2); }
+  if (art.pts.length < 6) return ptsNote();
+  const A = art.pts.slice(0, 3), B = art.pts.slice(3), I = art.meta.incisal, down = [I[8], I[9], I[10]];
+  if (flat(B)) { art.pts.pop(); return say('세 점이 너무 가깝거나 한 줄에 있어요. 다시 눌러 주세요.', 3000); }
+  // 상악의 교합면은 아래(교합판 윗면)를, 하악의 교합면은 위를 보게 놓는다
+  const D = mmul(triFrame(B, art.up ? down : mul(down, -1)), rigidInv(triFrame(A, art.see)));
+  const e = o => Math.max(...A.map((q, i) => len(sub(xform(D, q), B[o[i]])))), err = Math.min(e([0, 1, 2]), e([0, 2, 1]));
+  ptsStop(); artMove(D);
+  say(`3점으로 맞췄어요. 누른 점끼리의 차이는 최대 ${err.toFixed(1)} mm예요. 마음에 들지 않으면 「한 단계 되돌리기」를 누르세요.`, 7000);
+}
+$('aPts').onclick = () => art.pts ? ptsStop() : ptsStart();
+$('aPtsStop').onclick = ptsStop;
+$('aPtsUndo').onclick = () => { if (!art.pts || !art.pts.length) return; art.pts.pop(); if (art.pts.length === 2) ptsShow(1); ptsNote(); dirty = true; };
+$('aHand').onclick = () => { ptsStop(); $('aHandBox').classList.toggle('hidden'); artUI(); };
+let step = [1, 2];
+document.querySelectorAll('#aStep button').forEach(b => b.onclick = () => { step = b.dataset.s.split(',').map(Number); document.querySelectorAll('#aStep button').forEach(x => x.classList.toggle('on', x === b)); });
+{ const g = $('aNudge'), AX = [['X 좌우', '#d64545'], ['Y 위아래', '#2f9e5b'], ['Z 앞뒤', '#3b6fd4']];
+  g.innerHTML = '<span></span>' + AX.map(a => `<b style="color:${a[1]}">${a[0]}</b>`).join('');
+  for (const kind of ['이동', '회전']) { g.insertAdjacentHTML('beforeend', `<span>${kind}</span>`);
+    for (let k = 0; k < 3; k++) { const d = document.createElement('div'); d.className = 'pm';
+      for (const sg of [-1, 1]) { const b = document.createElement('button'); b.textContent = sg < 0 ? '−' : '+';
+        b.onclick = () => { const e = [0, 0, 0]; e[k] = 1;
+          if (kind === '이동') return artMove([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, e[0] * sg * step[0], e[1] * sg * step[0], e[2] * sg * step[0], 1]);
+          const bx = boxOf(mounted()), c = mul(add(bx[0], bx[1]), .5), a = sg * step[1] * Math.PI / 180, R = [0, 1, 2].map(i => { const v = [0, 0, 0]; v[i] = 1; return rot(v, e, a); });
+          const t = sub(c, [R[0][0]*c[0] + R[1][0]*c[1] + R[2][0]*c[2], R[0][1]*c[0] + R[1][1]*c[1] + R[2][1]*c[2], R[0][2]*c[0] + R[1][2]*c[1] + R[2][2]*c[2]]);
+          artMove([...R[0], 0, ...R[1], 0, ...R[2], 0, ...t, 1]); };
+        d.appendChild(b); }
+      g.appendChild(d); } } }
 $('aOff').onclick = () => { artOff(); rows(); dockUI(); artUI(); fit(); dirty = true; pickStale = true; secDirty(); say('교합기를 뺐어요. 스캔은 처음 자리로 돌아갔어요.'); };
 $('aMove').onclick = () => openPanel('jaw');
 $('aGo').onclick = async () => {
@@ -1071,15 +1174,21 @@ $('aGo').onclick = async () => {
   art.busy = true; artUI(); say('교합평면과 정중선을 찾는 중이에요… (몇 초 걸려요)', 0);
   try {
     if (art.orig) for (const o of scans()) if (art.orig[o.id]) o.M = art.orig[o.id];      // 다시 올릴 때는 처음 자리에서 다시 찾는다
+    let failed = null;
     const [bytes, r] = await Promise.all([
       artData(),
-      mountJob({ U: U ? world(U) : null, L: W ? world(W) : null, names: [U ? U.name : '', W ? W.name : ''], guess: !!(U && W && art.guess) })]);
+      mountJob({ U: U ? world(U) : null, L: W ? world(W) : null, names: [U ? U.name : '', W ? W.name : ''], guess: !!(U && W && art.guess) })
+        .catch(e => { if (!(e instanceof Mount.MountError)) throw e; failed = e.message; return { notes: [] }; })]);
     let up = U, lo = W; if (r.swapped) { up = W; lo = U; $('aUp').value = up.id; $('aLo').value = lo.id; }
     const orig = art.orig || {}; artOff(false);
-    const a = await readScene(bytes.slice(), 'articulator.dmv'), meta = a.meta;
-    const R = r.M, Fc = [R[0][0], R[1][0], R[2][0], 0, R[0][1], R[1][1], R[2][1], 0, R[0][2], R[1][2], R[2][2], 0, R[0][3], R[1][3], R[2][3], 1];
-    const D = mmul(meta.incisal, rigidInv(Fc));
-    art.orig = {}; for (const o of [up, lo]) if (o) { art.orig[o.id] = orig[o.id] || o.M; o.M = mmul(D, art.orig[o.id]); }
+    const a = await readScene(bytes.slice(), 'articulator.dmv'), meta = a.meta; art.meta = meta;
+    let D;
+    if (failed) {                       // 방향은 그대로 두고, 스캔의 가운데를 교합판 위(절치점에서 25 mm 뒤)로만 옮긴다
+      const I = meta.incisal, b = boxOf([up, lo].filter(Boolean)), c = mul(add(b[0], b[1]), .5), to = [I[12] + 25 * I[4], I[13] + 25 * I[5], I[14] + 25 * I[6]];
+      D = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, to[0] - c[0], to[1] - c[1], to[2] - c[2], 1];
+    } else { const R = r.M, Fc = [R[0][0], R[1][0], R[2][0], 0, R[0][1], R[1][1], R[2][1], 0, R[0][2], R[1][2], R[2][2], 0, R[0][3], R[1][3], R[2][3], 1];
+      D = mmul(meta.incisal, rigidInv(Fc)); }
+    art.orig = {}; art.hist = []; for (const o of [up, lo]) if (o) { art.orig[o.id] = orig[o.id] || o.M; o.M = mmul(D, art.orig[o.id]); }
     const ids = {}; for (const [g, m] of a.meshes) meshes.set(g, m);
     for (const o of a.objects) { ids[o.id] = nextId; scene.objects.push({ ...o, id: nextId++, art: true }); }
     const j = meta.jaw, jaw = { phone: true, ids: [], base: {}, motions: j.motions, max: j.max };
@@ -1088,7 +1197,8 @@ $('aGo').onclick = async () => {
     scene.jaw = jaw; jawS.x = 0; jawS.play = false;
     rows(); dockUI(); fit(); dirty = true; pickStale = true; secDirty();
     const why = r.swapped ? ' 모양을 보고 상악·하악을 바꿔 골랐어요.' : r.why ? ` 상악·하악은 ${r.why}로 골랐어요.` : '';
-    say('교합기에 올렸어요.' + why + (r.notes.length ? ' ' + r.notes.join(' ') : '') + (lo ? ' 하악 움직이기로 움직여 보세요.' : ''), 6000);
+    if (failed) say(failed + ' 스캔을 교합판 근처에 두었어요. 「3점으로 맞추기」나 「손으로 옮기기」로 맞춰 주세요.', 9000);
+    else say('교합기에 올렸어요.' + why + (r.notes.length ? ' ' + r.notes.join(' ') : '') + (lo ? ' 하악 움직이기로 움직여 보세요.' : ''), 6000);
   } catch (e) { say(e instanceof Mount.MountError ? e.message : '올리지 못했어요: ' + e.message, 6000); }
   art.busy = false; artUI();
 };
