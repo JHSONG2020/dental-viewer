@@ -12,12 +12,13 @@
 <link rel="apple-touch-icon" href="icon.png">
 <title>OnDento</title>
 <style>
-:root { --L: calc(env(safe-area-inset-left) + 10px); --R: calc(env(safe-area-inset-right) + 10px); --main: #1f456b; --soft: #e3eaf1; --ink: #131920; --sub: #4f5861; --line: #d6dbe0; --glass: rgba(255,255,255,.82); }
+:root { --L: calc(env(safe-area-inset-left) + 10px); --R: calc(env(safe-area-inset-right) + 10px); --main: #1f456b; --soft: #dde8f4; --ink: #131920; --sub: #4f5861; --line: #d3dce6; --glass: rgba(246,250,255,.84); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #eef0f2; color: var(--ink);
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }    /* iOS가 긴 글(파일 이름)만 저절로 키우지 않게 */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #e4ecf5; color: var(--ink);
   font-family: -apple-system, "SF Pro Text", "Segoe UI", Roboto, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; font-size: 15px; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block;
-  background: linear-gradient(#f6f7f8, #e4e8eb); }
+  background: linear-gradient(#f1f6fc, #d5e2ef); }
 .bar { position: fixed; left: var(--L); right: var(--R); top: calc(env(safe-area-inset-top) + 8px); display: flex; gap: 6px; align-items: center;
   padding: 6px; border-radius: 14px; background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 2px 12px rgba(20,35,50,.10); }
@@ -31,19 +32,21 @@ button.main { background: var(--main); color: white; border-color: var(--main); 
 .views button { padding: 6px 4px; min-height: 34px; font-size: 13px; }
 .hidden { display: none !important; }
 .sheet { position: fixed; left: env(safe-area-inset-left); right: env(safe-area-inset-right); bottom: 0; max-height: 55%; overflow: auto; padding: 14px 14px calc(env(safe-area-inset-bottom) + 14px);
-  border-radius: 18px 18px 0 0; background: rgba(255,255,255,.94); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  border-radius: 18px 18px 0 0; z-index: 30; background: rgba(248,251,255,.97); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   box-shadow: 0 -4px 20px rgba(20,35,50,.15); }
 .sheet h3 { margin: 2px 4px 10px; font-size: 16px; }
 .row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-top: 1px solid var(--line); }
 .row .dot { width: 12px; height: 12px; border-radius: 6px; flex: none; }
-.row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .row input[type=range] { width: 34%; accent-color: var(--main); }
 .row button { min-height: 34px; padding: 4px 10px; }
 .msg { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 66px); transform: translateX(-50%); max-width: 90%;
   padding: 10px 16px; border-radius: 12px; background: rgba(15,36,58,.92); color: white; font-size: 14px; text-align: center; }
 .orient { position: fixed; right: auto; bottom: auto; background: transparent !important; left: var(--L); top: calc(env(safe-area-inset-top) + 66px); width: 92px; height: 150px; touch-action: none; }
 .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 2px 12px; }
-.row .when { color: var(--sub); font-size: 12px; }
+.row .when { color: var(--sub); font-size: 12px; flex: none; }
+/* 파일 창이 열려 있으면 그 밑에 깔리는 안내, 아래 줄, 도구 창, 객체 목록은 숨긴다(겹쳐 보이지 않게) */
+body.filing .hint, body.filing .dock, body.filing .panel, body.filing .objs, body.filing .offer { display: none !important; }
 @media (max-width: 430px) { .bar .title { display: none; } .bar { justify-content: flex-end; } .bar button { padding: 8px 9px; } }
 .hint { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); color: var(--sub); text-align: center; line-height: 1.6; }
 .guide { width: min(86vw, 360px); text-align: left; color: var(--ink); background: var(--glass); border-radius: 16px; padding: 16px 18px;
@@ -731,6 +734,7 @@ if (location.hash === '#receive' && window.opener) {     // 받는 쪽: 같은 �
 }
 $('pick').onchange = e => { const all = [...e.target.files], f = all[0]; e.target.value = ''; const forCmp = pickFor === 'cmp'; pickFor = 'main'; if (!f) return;
   if (forCmp) f.arrayBuffer().then(b => loadCmp(new Uint8Array(b), f.name)); else { closePanels(); openFiles(all); } };
+new MutationObserver(() => document.body.classList.toggle('filing', !$('files').classList.contains('hidden'))).observe($('files'), { attributes: true, attributeFilter: ['class'] });
 $('fileBtn').onclick = () => { const s = $('files'); const open = s.classList.contains('hidden'); closePanels(); if (open) { s.classList.remove('hidden'); saved(); } };
 if (window.isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => 0);
 async function takeShared() {          // Android 공유 메뉴로 받은 파일 열기
@@ -1097,7 +1101,7 @@ function artData() { return artData.p || (artData.p = fetch(base + 'articulator.
 const rc = document.createElement('canvas'), rg = rc.getContext('2d');
 function compose() {
   if (rc.width !== canvas.width || rc.height !== canvas.height) { rc.width = canvas.width; rc.height = canvas.height; }
-  const g = rg.createLinearGradient(0, 0, 0, rc.height); g.addColorStop(0, '#f6f7f8'); g.addColorStop(1, '#e4e8eb');
+  const g = rg.createLinearGradient(0, 0, 0, rc.height); g.addColorStop(0, '#f1f6fc'); g.addColorStop(1, '#d5e2ef');
   rg.fillStyle = g; rg.fillRect(0, 0, rc.width, rc.height); rg.drawImage(canvas, 0, 0); rg.drawImage(ov, 0, 0); return rc;
 }
 function stamp() { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`; }
