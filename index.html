@@ -49,6 +49,8 @@ button.main { background: var(--main); color: white; border-color: var(--main); 
 /* 파일 창이 열려 있으면 그 밑에 깔리는 안내, 아래 줄, 도구 창, 객체 목록은 숨긴다(겹쳐 보이지 않게) */
 body.filing .hint, body.filing .dock, body.filing .panel, body.filing .objs, body.filing .offer { display: none !important; }
 @media (max-width: 430px) { .bar .title { display: none; } .bar { justify-content: flex-end; } .bar button { padding: 8px 9px; } }
+.bar button { white-space: nowrap; flex: none; }
+@media (max-width: 430px) { .bar { gap: 4px; } .bar button { padding: 7px 7px; font-size: 13px; } }
 .hint { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); color: var(--sub); text-align: center; line-height: 1.6; }
 .guide { width: min(86vw, 360px); text-align: left; color: var(--ink); background: var(--glass); border-radius: 16px; padding: 16px 18px;
   box-shadow: 0 2px 14px rgba(20,35,50,.10); line-height: 1.55; font-size: 14.5px; }
@@ -139,6 +141,7 @@ button.on { background: rgba(205,224,244,.9); } button.main { background: var(--
   <button id="fit">전체</button>
   <button id="viewsBtn">시점</button>
   <button id="projBtn" title="원근: 가까운 곳이 크게 보여요. 평행: 거리와 상관없이 같은 크기로 보여요(도면처럼, 직교 투영·Ortho). 누를 때마다 바뀌어요.">평행</button>
+  <button data-p="record" title="화면을 사진으로 남기거나 영상으로 녹화해요.">캡처·녹화</button>
   <button id="listBtn">목록</button>
   <button id="fileBtn">파일</button>
 </div>
@@ -149,15 +152,15 @@ button.on { background: rgba(205,224,244,.9); } button.main { background: var(--
 <input type="file" id="pick" class="hidden" multiple>
 <div class="hint" id="hint">컴퓨터에서 모델을 받는 중이에요…</div>
 <div class="dock" id="dock">
-  <button data-p="measure">재기</button><button data-p="draw">그리기</button><button data-p="section">단면</button><button data-p="compare">비교</button>
-  <button data-p="art" class="hidden">교합기</button><button data-p="jaw" class="hidden">하악 움직이기</button><button data-p="record">캡처·녹화</button><button data-p="remote" class="hidden">리모컨</button><button id="consultBtn">상담 모드</button>
+  <button data-p="measure">거리 측정</button><button data-p="draw">마크업</button><button data-p="section">단면</button><button data-p="compare">전후 비교</button>
+  <button data-p="art" class="hidden">교합기</button><button data-p="jaw" class="hidden">하악 운동</button><button data-p="remote" class="hidden">리모컨</button><button id="consultBtn">상담 모드</button>
 </div>
-<div class="panel hidden" id="p-measure"><div class="head"><h4>거리 재기</h4><button class="x">창 닫기</button><button class="off" data-off="measure">재기 끄기</button></div>
+<div class="panel hidden" id="p-measure"><div class="head"><h4>거리 측정</h4><button class="x">창 닫기</button><button class="off" data-off="measure">거리 측정 끄기</button></div>
   <div class="note" id="mNote">모델 위의 두 점을 차례로 누르면 거리(mm)가 나와요. 돌리기와 확대는 그대로 돼요.</div>
   <div class="r"><button id="mUndo">마지막 지우기</button><button id="mClear">모두 지우기</button></div></div>
-<div class="panel hidden" id="p-draw"><div class="head"><h4>그려서 메모</h4><button class="x">창 닫기</button><button class="off" data-off="draw">그리기 끄기</button></div>
+<div class="panel hidden" id="p-draw"><div class="head"><h4>마크업</h4><button class="x">창 닫기</button><button class="off" data-off="draw">마크업 끄기</button></div>
   <div class="r" id="pens"></div>
-  <div class="note">한 손가락으로 모델 위에 그려요. 두 손가락으로 옮기고 확대해요. 돌리려면 「그리기 끄기」를 누르세요(창 닫기만 누르면 계속 그릴 수 있어요). 그린 선은 모델에 붙어서 같이 돌아가요.</div>
+  <div class="note">한 손가락으로 모델 위에 그려요. 두 손가락으로 옮기고 확대해요. 돌리려면 「마크업 끄기」를 누르세요(창 닫기만 누르면 계속 그릴 수 있어요). 그린 선은 모델에 붙어서 같이 돌아가요.</div>
   <div class="r"><button id="dUndo">마지막 지우기</button><button id="dClear">모두 지우기</button></div></div>
 <div class="panel hidden" id="p-section"><div class="head"><h4>단면 보기</h4><button class="x">창 닫기</button><button class="off" data-off="section">단면 끄기</button></div>
   <div class="r"><button id="cutDraw" class="main">선 그어 자르기</button><button id="cutFlip">반대쪽 보기</button><button id="gridBtn">모눈 창</button><button id="gFit" class="gonly">맞추기</button><button id="gClear" class="gonly">거리 지우기</button></div>
@@ -168,11 +171,11 @@ button.on { background: rgba(205,224,244,.9); } button.main { background: var(--
   <div class="note conly">막대를 밀면 자른 자리가 앞뒤로 움직여요.</div>
   <div class="r" id="cutAxes"><button data-a="x">시상면 (좌우)</button><button data-a="z">관상면 (앞뒤)</button><button data-a="y">수평면 (위아래)</button><button data-a="view">지금 화면 방향</button></div>
   <div class="note">단추를 누르면 그 방향으로 가운데를 잘라 보여요.</div></div>
-<div class="panel hidden" id="p-compare"><div class="head"><h4>전후 비교</h4><button class="x">창 닫기</button><button class="off" data-off="compare">비교 끄기</button></div><div id="cmpBody"></div></div>
+<div class="panel hidden" id="p-compare"><div class="head"><h4>전후 비교</h4><button class="x">창 닫기</button><button class="off" data-off="compare">전후 비교 끄기</button></div><div id="cmpBody"></div></div>
 <div class="panel hidden" id="p-art"><div class="head"><h4>교합기에 올리기</h4><button class="x">창 닫기</button></div>
   <div class="r"><span class="lab">상악</span><select id="aUp"></select></div>
   <div class="r"><span class="lab">하악</span><select id="aLo"></select></div>
-  <div class="r"><button id="aGo" class="main">교합기에 올리기</button><button id="aMove" class="hidden">하악 움직이기</button><button id="aOff" class="hidden">교합기 빼기</button></div>
+  <div class="r"><button id="aGo" class="main">교합기에 올리기</button><button id="aMove" class="hidden">하악 운동</button><button id="aOff" class="hidden">교합기 빼기</button></div>
   <div class="r hidden" id="aFix"><button id="aPts">3점으로 맞추기</button><button id="aHand">손으로 옮기기</button><button id="aBack" disabled>한 단계 되돌리기</button></div>
   <div class="hidden" id="aPtsBox"><div class="note" id="aPtsNote"></div><div class="r"><button id="aPtsUndo">마지막 점 지우기</button><button id="aPtsStop">그만두기</button></div></div>
   <div class="hidden" id="aHandBox">
@@ -180,7 +183,7 @@ button.on { background: rgba(205,224,244,.9); } button.main { background: var(--
     <div class="nudge" id="aNudge"></div>
     <div class="note">상악과 하악은 함께 움직여서 서로의 위치는 바뀌지 않아요. 회전은 스캔의 가운데를 중심으로 돌아요.</div></div>
   <div class="note" id="aNote">상악·하악 스캔을 고르고 올리기를 누르면 교합평면과 정중선을 찾아 반조절성 교합기에 올려요. 두 스캔이 맞물려 있으면 그 관계 그대로 올라가요.</div></div>
-<div class="panel hidden" id="p-jaw"><div class="head"><h4>하악 움직여 보기</h4><button class="x">창 닫기</button><button class="off" data-off="jaw">움직이기 끄기</button></div>
+<div class="panel hidden" id="p-jaw"><div class="head"><h4>하악 운동</h4><button class="x">창 닫기</button><button class="off" data-off="jaw">하악 운동 끄기</button></div>
   <div class="r" id="jawGs"><button data-g="auto">자동</button><button data-g="pin">교합기 기준</button><button data-g="teeth">치아 접촉 기준</button></div>
   <div class="r" id="jawMs"><button data-m="open">개구 운동</button><button data-m="protrusion">전방 운동</button><button data-m="right">우측방 운동</button><button data-m="left">좌측방 운동</button></div>
   <div class="r"><input type="range" id="jawX" min="0" max="1000" value="0"><span class="val" id="jawVal"></span></div>
@@ -593,12 +596,12 @@ $('oAll').onclick = () => { if (!confirm('화면의 객체를 모두 뺄까요?\
 // ---------------------------------------------------------------- 파일과 보관함 (컴퓨터 없이 보기)
 function clearAll() { for (const m of meshes.values()) drop(m); meshes.clear(); local.clear(); scene = { objects: [], views: {} }; ver = -1; sel = null;
   marks.length = 0; strokes.length = 0; pend = null; jawS.x = 0; jawS.play = false; art.orig = null; art.hist = []; art.pts = null; }
-function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento</h2>
+function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.29</small></h2>
     <ol><li>위의 <b>파일</b> → <b>파일 열기</b>를 눌러요.</li>
     <li>휴대폰에 저장된 <b>STL·PLY·OBJ·dmv</b> 파일을 골라요. 여러 개를 한 번에 골라도 돼요.<br><span class="s">메일 첨부는 먼저 「파일에 저장」해 두세요.</span></li>
     <li>열린 뒤 <b>보관함에 넣기</b>를 고르면, 다음부터 <b>파일 → 보관함</b>에서 인터넷 없이 열려요.</li></ol>
     <div><b>조작</b> 한 손가락: 돌리기 · 두 손가락: 확대·이동 · 두 번 누르기: 전체 보기<br><b>마우스</b> 오른쪽 끌기: 돌리기 · 휠 누르고 끌기: 이동 · 휠 돌리기: 확대</div>
-    <div><b>아래 줄</b> 재기 · 그리기 · 단면 · 전후 비교 · 캡처·녹화 · 상담 모드</div>
+    <div><b>아래 줄</b> 거리 측정 · 마크업 · 단면 · 전후 비교 · 상담 모드 &nbsp;<b>위쪽 줄</b> 캡처·녹화</div>
     <div class="s">홈 화면에 추가하면 앱처럼 쓸 수 있어요. 파일은 이 휴대폰 안에서만 열리고 어디에도 보내지 않아요.</div>`; }
 function mode() {
   $('follow').classList.toggle('hidden', !live);
@@ -871,7 +874,7 @@ function drawOverlay() {
 // ---------------------------------------------------------------- 아래 줄 도구와 판
 const PANELS = ['measure', 'draw', 'section', 'compare', 'art', 'jaw', 'record', 'remote'];
 let panel = null;
-const dockBtn = k => document.querySelector(`#dock [data-p="${k}"]`);
+const dockBtn = k => document.querySelector(`[data-p="${k}"]`);
 function dockUI() {
   for (const k of PANELS) dockBtn(k).classList.toggle('on', panel === k || tool === k || (k === 'section' && clip.on) || (k === 'compare' && cmpOn) ||
     (k === 'record' && !!rec) || (k === 'remote' && remote) || (k === 'jaw' && (jawS.x > 0 || jawS.play)));
@@ -893,10 +896,10 @@ function openPanel(k) {
 // 창 닫기(keep): 창만 접고 기능은 그대로 둔다(재기·그리기는 계속 되고, 단면·비교·하악 자세는 남는다). 기능 끄기: 기능까지 끈다
 function closePanel(keep) { if (panel) $('p-' + panel).classList.add('hidden'); panel = null; if (!(keep === true && (tool === 'measure' || tool === 'draw'))) setTool(null); document.body.classList.remove('tooling'); dockUI(); }
 document.querySelectorAll('.panel .x').forEach(b => b.onclick = () => closePanel(true));
-document.querySelectorAll('#dock [data-p]').forEach(b => b.onclick = () => panel === b.dataset.p ? closePanel(true) : openPanel(b.dataset.p));
-const OFF = { measure: () => '재기를 껐어요. 잰 거리는 지울 때까지 남아 있어요.', draw: () => '그리기를 껐어요. 이제 한 손가락으로 돌릴 수 있어요.',
+document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => panel === b.dataset.p ? closePanel(true) : openPanel(b.dataset.p));
+const OFF = { measure: () => '거리 측정을 껐어요. 잰 거리는 지울 때까지 남아 있어요.', draw: () => '마크업을 껐어요. 이제 한 손가락으로 돌릴 수 있어요.',
   section: () => { clip.on = false; document.querySelectorAll('#cutAxes button').forEach(b => b.classList.remove('on')); return '단면을 껐어요.'; },
-  compare: () => { cmpOn = false; return '비교를 껐어요.'; }, jaw: () => { jawS.play = false; jawS.x = 0; jawUI(); return '다문 자리로 돌아왔어요.'; },
+  compare: () => { cmpOn = false; return '전후 비교를 껐어요.'; }, jaw: () => { jawS.play = false; jawS.x = 0; jawUI(); return '다문 자리로 돌아왔어요.'; },
   remote: () => { remote = false; remoteUI(); return '리모컨을 껐어요.'; } };
 document.querySelectorAll('.panel .off').forEach(b => b.onclick = () => { const t = OFF[b.dataset.off](); closePanel(); dirty = true; say(t, 2200); });
 
@@ -1192,7 +1195,7 @@ function jawUI() {
   document.querySelectorAll('#jawGs button').forEach(b => { b.classList.toggle('on', b.dataset.g === g); b.disabled = !can && b.dataset.g !== 'pin'; });
   const nums = j.phone ? '휴대폰 교합기의 평균 수치(시상 과두 경사각 30°, 베넷각 15°, 절치 유도 0°)' : '컴퓨터 교합기의 수치(과두 경사각·베넷각·절치 유도)';
   $('jawNote').textContent = !can ? nums + '대로 움직여요. 치아 접촉 기준과 자동은 상악과 하악 스캔이 모두 교합기에 올라가 있을 때 쓸 수 있어요.'
-    : open ? '개구 운동은 어느 기준에서나 관절축 둘레로 벌려요.'
+    : open ? '개구 운동은 어느 기준에서나 과두축 둘레로 벌려요.'
     : g === 'pin' ? '교합기 기준: ' + nums + '대로만 움직여요. 치아가 부딪혀도 그대로 지나가요.'
     : !md ? '치아 접촉을 아직 계산하지 않았어요.'
     : g === 'teeth' ? '치아 접촉 기준: 과두는 과두로 방향으로 나가고, 그때그때 닿는 치아 면이 하악을 유도해요. 전방 유도핀은 무시해요.'
@@ -1356,7 +1359,7 @@ $('aGo').onclick = async () => {
     rows(); dockUI(); fit(); dirty = true; pickStale = true; secDirty();
     const why = r.swapped ? ' 모양을 보고 상악·하악을 바꿔 골랐어요.' : r.why ? ` 상악·하악은 ${r.why}로 골랐어요.` : '';
     if (failed) say(failed + ' 스캔을 교합판 근처에 두었어요. 「3점으로 맞추기」나 「손으로 옮기기」로 맞춰 주세요.', 9000);
-    else say('교합기에 올렸어요.' + why + (r.notes.length ? ' ' + r.notes.join(' ') : '') + (lo ? ' 하악 움직이기로 움직여 보세요.' : ''), 6000);
+    else say('교합기에 올렸어요.' + why + (r.notes.length ? ' ' + r.notes.join(' ') : '') + (lo ? ' 하악 운동에서 움직여 보세요.' : ''), 6000);
   } catch (e) { say(e instanceof Mount.MountError ? e.message : '올리지 못했어요: ' + e.message, 6000); }
   art.busy = false; artUI();
 };
@@ -1435,9 +1438,9 @@ function buildCdock() {
   add('앞', () => lookFrom('Front')); add('오른쪽', () => lookFrom('Right')); add('왼쪽', () => lookFrom('Left'));
   add('위', () => lookFrom('Top')); add('아래', () => lookFrom('Bottom'));
   add('천천히 돌리기', () => setSpin(!spin), 'cSpin');
-  add('그리기', () => { setTool(tool === 'draw' ? null : 'draw'); $('cDraw').classList.toggle('on', tool === 'draw'); }, 'cDraw');
+  add('마크업', () => { setTool(tool === 'draw' ? null : 'draw'); $('cDraw').classList.toggle('on', tool === 'draw'); }, 'cDraw');
   add('지우기', () => { strokes.length = 0; marks.length = 0; pend = null; dirty = true; });
-  if (scene.jaw) { add('하악 움직이기', () => { cJawOn = !cJawOn; if (!cJawOn) { jawS.play = false; jawS.x = 0; dirty = true; } buildCdock(); }, 'cJaw').classList.toggle('on', cJawOn);
+  if (scene.jaw) { add('하악 운동', () => { cJawOn = !cJawOn; if (!cJawOn) { jawS.play = false; jawS.x = 0; dirty = true; } buildCdock(); }, 'cJaw').classList.toggle('on', cJawOn);
     if (cJawOn) for (const [m, t] of [['open', '개구'], ['protrusion', '전방'], ['left', '좌측방'], ['right', '우측방']])      // 누르면 그 운동을 되풀이하고, 다시 누르면 멈춘다
       add(t, () => { const same = jawS.play && jawS.m === m; jawS.m = m; jawS.play = !same; jawS.t0 = performance.now(); if (same) jawS.x = 0; jawGo(); buildCdock(); }).classList.toggle('on', jawS.play && jawS.m === m); }
   if (cmp) add('전후 비교', () => { cmpOn = !cmpOn; dirty = true; $('cCmp').classList.toggle('on', cmpOn); }, 'cCmp').classList.toggle('on', cmpOn);
