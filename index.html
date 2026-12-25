@@ -138,7 +138,7 @@ button.on { background: rgba(205,224,244,.9); } button.main { background: var(--
   <button id="follow" title="컴퓨터 화면의 시점을 따라가요">따라 보기</button>
   <button id="fit">전체</button>
   <button id="viewsBtn">시점</button>
-  <button id="projBtn" title="원근: 가까운 곳이 크게 보여요. 평행: 거리와 상관없이 같은 크기로 보여요(도면처럼, 직교 투영·Ortho). 누를 때마다 바뀌어요." class="on">평행</button>
+  <button id="projBtn" title="원근: 가까운 곳이 크게 보여요. 평행: 거리와 상관없이 같은 크기로 보여요(도면처럼, 직교 투영·Ortho). 누를 때마다 바뀌어요.">평행</button>
   <button id="listBtn">목록</button>
   <button id="fileBtn">파일</button>
 </div>
@@ -532,7 +532,7 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.pow(1.0015
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 // ---------------------------------------------------------------- 단추와 목록
-function setOrtho(on) { cam.ortho = on; $('projBtn').textContent = on ? '평행' : '원근'; $('projBtn').classList.toggle('on', on); dirty = true; }
+function setOrtho(on) { cam.ortho = on; $('projBtn').textContent = on ? '평행' : '원근'; $('projBtn').classList.toggle('on', !on); dirty = true; }      // 평행이 기본이라 원근일 때만 켜진 모양
 $('projBtn').onclick = () => { setOrtho(!cam.ortho); say(cam.ortho ? '평행으로 봐요. 거리와 상관없이 같은 크기로 보여요.' : '원근으로 봐요. 가까운 곳이 크게 보여요.', 2500); };
 $('follow').onclick = () => { if (!follow && remote) { remote = false; remoteUI(); dockUI(); } setFollow(!follow); };
 $('fit').onclick = () => { touched(); fit(); };
@@ -1427,8 +1427,9 @@ function consult(on) {
   if (on) { buildCdock(); say('상담 모드예요. 끝내려면 왼쪽 끝 「끝내기」를 누르세요.', 3000); } else { setSpin(false); setTool(null); }
   dirty = true;
 }
+let cJawOn = false;
 function buildCdock() {
-  const d = $('cdock'); d.innerHTML = '';
+  const d = $('cdock'), sx = d.scrollLeft; d.innerHTML = '';
   const add = (t, f, id) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; if (id) b.id = id; d.appendChild(b); return b; };
   add('끝내기', () => consult(false)).classList.add('main');
   add('앞', () => lookFrom('Front')); add('오른쪽', () => lookFrom('Right')); add('왼쪽', () => lookFrom('Left'));
@@ -1436,9 +1437,12 @@ function buildCdock() {
   add('천천히 돌리기', () => setSpin(!spin), 'cSpin');
   add('그리기', () => { setTool(tool === 'draw' ? null : 'draw'); $('cDraw').classList.toggle('on', tool === 'draw'); }, 'cDraw');
   add('지우기', () => { strokes.length = 0; marks.length = 0; pend = null; dirty = true; });
-  if (scene.jaw) add('개구·폐구', () => { jawS.m = 'open'; jawS.play = !jawS.play; jawS.t0 = performance.now(); if (!jawS.play) jawS.x = 0; $('cJaw').classList.toggle('on', jawS.play); dirty = true; }, 'cJaw');
+  if (scene.jaw) { add('하악 움직이기', () => { cJawOn = !cJawOn; if (!cJawOn) { jawS.play = false; jawS.x = 0; dirty = true; } buildCdock(); }, 'cJaw').classList.toggle('on', cJawOn);
+    if (cJawOn) for (const [m, t] of [['open', '개구'], ['protrusion', '전방'], ['left', '좌측방'], ['right', '우측방']])      // 누르면 그 운동을 되풀이하고, 다시 누르면 멈춘다
+      add(t, () => { const same = jawS.play && jawS.m === m; jawS.m = m; jawS.play = !same; jawS.t0 = performance.now(); if (same) jawS.x = 0; jawGo(); buildCdock(); }).classList.toggle('on', jawS.play && jawS.m === m); }
   if (cmp) add('전후 비교', () => { cmpOn = !cmpOn; dirty = true; $('cCmp').classList.toggle('on', cmpOn); }, 'cCmp').classList.toggle('on', cmpOn);
   add('녹화', () => rec ? stopRec() : startRec(), 'cRec').classList.toggle('on', !!rec);
+  $('cSpin').classList.toggle('on', spin); $('cDraw').classList.toggle('on', tool === 'draw'); d.scrollLeft = sx;
 }
 $('consultBtn').onclick = () => consult(true);
 
