@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <title>OnDento</title>
 <style>
-#jawGs button:disabled { opacity: .4; }
+button:disabled, input:disabled { opacity: .4; }
 :root { --L: calc(env(safe-area-inset-left) + 10px); --R: calc(env(safe-area-inset-right) + 10px); --main: #1f456b; --soft: #dde8f4; --ink: #131920; --sub: #4f5861; --line: #d3dce6; --glass: rgba(246,250,255,.84); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }    /* iOS가 긴 글(파일 이름)만 저절로 키우지 않게 */
@@ -66,7 +66,7 @@ body.filing .hint, body.filing .dock, body.filing .panel, body.filing .objs, bod
   background: rgba(255,255,255,.93); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 2px 14px rgba(20,35,50,.16); max-height: 46%; overflow: auto; }
 .panel .head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .panel h4 { flex: 1; margin: 0; font-size: 15px; color: var(--main); }
-.panel .x { min-height: 32px; padding: 2px 10px; }
+.panel .x, .panel .off { min-height: 32px; padding: 2px 10px; flex: none; }
 .panel .r { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 7px 0; }
 .panel .r button { min-height: 36px; padding: 5px 10px; font-size: 14px; }
 .panel input[type=range] { flex: 1; min-width: 120px; accent-color: var(--main); }
@@ -102,14 +102,14 @@ body.consult .objs { display: none !important; }
 #p-art.fixing > .r:not(#aFix), #p-art.fixing > #aNote { display: none; }
 .nudge { display: grid; grid-template-columns: auto repeat(3, 1fr); gap: 5px 6px; align-items: center; margin: 6px 0; font-size: 13px; }
 .nudge b { text-align: center; } .nudge .pm { display: flex; gap: 4px; } .nudge .pm button { flex: 1; min-height: 36px; padding: 2px 0; font-size: 17px; font-weight: 600; }
-#p-section .gonly { display: none; } #p-section.grid button.gonly { display: inline-block; }
+#p-section .gonly, #p-section.nocut .conly { display: none; } #p-section.grid button.gonly { display: inline-block; } #p-section.grid div.gonly { display: block; } #p-section.grid #cutNote { white-space: normal; }
 #g2 { position: static; inset: auto; height: auto; width: 100%; flex: 1; min-height: 120px; border: 1px solid var(--line); border-radius: 10px; background: white; touch-action: none; }
 #p-section.grid { display: flex; flex-direction: column; max-height: none; overflow: hidden; top: calc(env(safe-area-inset-top) + 62px); }
 #p-section.grid > * { flex: none; } #p-section.grid #g2 { display: block; flex: 1 1 auto; min-height: 90px; } #p-section.grid .r { margin: 3px 0; gap: 5px; } #p-section.grid .note { margin-top: 3px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #p-section.grid .r button, #p-section.grid .head button { min-height: 30px; padding: 3px 8px; font-size: 13px; } #p-section.grid .head { margin-bottom: 0; }
 @media (orientation: landscape) { #p-section.grid { top: calc(env(safe-area-inset-top) + 8px); width: min(50vw, 640px); }
   body.secgrid .bar { left: calc(var(--L) + min(50vw, 640px) + 8px); } }
-@media (orientation: portrait) { #p-section.grid { bottom: auto; height: 54vh; } }
+@media (orientation: portrait) { #p-section.grid { bottom: auto; height: 60vh; } }
 body.secgrid .orient { display: none; }
 body.consult .msg { top: calc(env(safe-area-inset-top) + 12px); }
 </style>
@@ -122,7 +122,7 @@ body.consult .msg { top: calc(env(safe-area-inset-top) + 12px); }
   <button id="follow" title="컴퓨터 화면의 시점을 따라가요">따라 보기</button>
   <button id="fit">전체</button>
   <button id="viewsBtn">시점</button>
-  <button id="projBtn" title="원근: 가까운 곳이 크게 보여요. 평행: 거리와 상관없이 같은 크기로 보여요(도면처럼, 직교 투영·Ortho). 누를 때마다 바뀌어요.">원근</button>
+  <button id="projBtn" title="원근: 가까운 곳이 크게 보여요. 평행: 거리와 상관없이 같은 크기로 보여요(도면처럼, 직교 투영·Ortho). 누를 때마다 바뀌어요." class="on">평행</button>
   <button id="listBtn">목록</button>
   <button id="fileBtn">파일</button>
 </div>
@@ -136,21 +136,24 @@ body.consult .msg { top: calc(env(safe-area-inset-top) + 12px); }
   <button data-p="measure">재기</button><button data-p="draw">그리기</button><button data-p="section">단면</button><button data-p="compare">비교</button>
   <button data-p="art" class="hidden">교합기</button><button data-p="jaw" class="hidden">하악 움직이기</button><button data-p="record">캡처·녹화</button><button data-p="remote" class="hidden">리모컨</button><button id="consultBtn">상담 모드</button>
 </div>
-<div class="panel hidden" id="p-measure"><div class="head"><h4>거리 재기</h4><button class="x">닫기</button></div>
+<div class="panel hidden" id="p-measure"><div class="head"><h4>거리 재기</h4><button class="x">창 닫기</button><button class="off" data-off="measure">재기 끄기</button></div>
   <div class="note" id="mNote">모델 위의 두 점을 차례로 누르면 거리(mm)가 나와요. 돌리기와 확대는 그대로 돼요.</div>
   <div class="r"><button id="mUndo">마지막 지우기</button><button id="mClear">모두 지우기</button></div></div>
-<div class="panel hidden" id="p-draw"><div class="head"><h4>그려서 메모</h4><button class="x">닫기</button></div>
+<div class="panel hidden" id="p-draw"><div class="head"><h4>그려서 메모</h4><button class="x">창 닫기</button><button class="off" data-off="draw">그리기 끄기</button></div>
   <div class="r" id="pens"></div>
-  <div class="note">한 손가락으로 모델 위에 그려요. 두 손가락으로 옮기고 확대해요. 돌리려면 닫기를 누르세요. 그린 선은 모델에 붙어서 같이 돌아가요.</div>
+  <div class="note">한 손가락으로 모델 위에 그려요. 두 손가락으로 옮기고 확대해요. 돌리려면 「그리기 끄기」를 누르세요(창 닫기만 누르면 계속 그릴 수 있어요). 그린 선은 모델에 붙어서 같이 돌아가요.</div>
   <div class="r"><button id="dUndo">마지막 지우기</button><button id="dClear">모두 지우기</button></div></div>
-<div class="panel hidden grid" id="p-section"><div class="head"><h4>단면 보기</h4><button id="gridBtn" class="on">모눈 창 닫기</button><button class="x">닫기</button></div>
-  <div class="r" id="cutAxes"><button data-a="x">시상면 (좌우)</button><button data-a="z">관상면 (앞뒤)</button><button data-a="y">수평면 (위아래)</button><button data-a="view">지금 화면 방향</button></div>
-  <div class="r"><input type="range" id="cutPos" min="0" max="1000" value="500"><span class="val" id="cutVal"></span></div>
-  <div class="r"><button id="cutFlip">반대쪽 보기</button><button id="cutOff">단면 끄기</button><button id="gFit" class="gonly">맞추기</button><button id="gClear" class="gonly">거리 지우기</button></div>
+<div class="panel hidden" id="p-section"><div class="head"><h4>단면 보기</h4><button class="x">창 닫기</button><button class="off" data-off="section">단면 끄기</button></div>
+  <div class="r"><button id="cutDraw" class="main">선 그어 자르기</button><button id="cutFlip">반대쪽 보기</button><button id="gridBtn">모눈 창</button><button id="gFit" class="gonly">맞추기</button><button id="gClear" class="gonly">거리 지우기</button></div>
+  <div class="note" id="cutNote"></div>
   <canvas id="g2" class="gonly"></canvas>
-  <div class="note" id="gNote">잘린 안쪽 면은 붉게 보여요.</div></div>
-<div class="panel hidden" id="p-compare"><div class="head"><h4>전후 비교</h4><button class="x">닫기</button></div><div id="cmpBody"></div></div>
-<div class="panel hidden" id="p-art"><div class="head"><h4>교합기에 올리기</h4><button class="x">닫기</button></div>
+  <div class="note gonly" id="gNote"></div>
+  <div class="r conly"><input type="range" id="cutPos" min="0" max="1000" value="500"><span class="val" id="cutVal"></span></div>
+  <div class="note conly">막대를 밀면 자른 자리가 앞뒤로 움직여요.</div>
+  <div class="r" id="cutAxes"><button data-a="x">시상면 (좌우)</button><button data-a="z">관상면 (앞뒤)</button><button data-a="y">수평면 (위아래)</button><button data-a="view">지금 화면 방향</button></div>
+  <div class="note">단추를 누르면 그 방향으로 가운데를 잘라 보여요.</div></div>
+<div class="panel hidden" id="p-compare"><div class="head"><h4>전후 비교</h4><button class="x">창 닫기</button><button class="off" data-off="compare">비교 끄기</button></div><div id="cmpBody"></div></div>
+<div class="panel hidden" id="p-art"><div class="head"><h4>교합기에 올리기</h4><button class="x">창 닫기</button></div>
   <div class="r"><span class="lab">상악</span><select id="aUp"></select></div>
   <div class="r"><span class="lab">하악</span><select id="aLo"></select></div>
   <div class="r"><button id="aGo" class="main">교합기에 올리기</button><button id="aMove" class="hidden">하악 움직이기</button><button id="aOff" class="hidden">교합기 빼기</button></div>
@@ -161,16 +164,16 @@ body.consult .msg { top: calc(env(safe-area-inset-top) + 12px); }
     <div class="nudge" id="aNudge"></div>
     <div class="note">상악과 하악은 함께 움직여서 서로의 위치는 바뀌지 않아요. 회전은 스캔의 가운데를 중심으로 돌아요.</div></div>
   <div class="note" id="aNote">상악·하악 스캔을 고르고 올리기를 누르면 교합평면과 정중선을 찾아 반조절성 교합기에 올려요. 두 스캔이 맞물려 있으면 그 관계 그대로 올라가요.</div></div>
-<div class="panel hidden" id="p-jaw"><div class="head"><h4>하악 움직여 보기</h4><button class="x">닫기</button></div>
+<div class="panel hidden" id="p-jaw"><div class="head"><h4>하악 움직여 보기</h4><button class="x">창 닫기</button><button class="off" data-off="jaw">움직이기 끄기</button></div>
   <div class="r" id="jawGs"><button data-g="auto">자동</button><button data-g="pin">교합기 기준</button><button data-g="teeth">치아 접촉 기준</button></div>
   <div class="r" id="jawMs"><button data-m="open">벌리기</button><button data-m="protrusion">앞으로 (전방)</button><button data-m="right">오른쪽 (우측방)</button><button data-m="left">왼쪽 (좌측방)</button></div>
   <div class="r"><input type="range" id="jawX" min="0" max="1000" value="0"><span class="val" id="jawVal"></span></div>
   <div class="r"><button id="jawPlay">▶ 움직여 보기</button><button id="jawHome">다문 자리로</button></div>
   <div class="note" id="jawNote">컴퓨터 교합기의 수치(과로각·베넷각·절치 유도)대로 움직여요. 휴대폰에서는 치아 접촉은 계산하지 않아요.</div></div>
-<div class="panel hidden" id="p-record"><div class="head"><h4>캡처·녹화</h4><button class="x">닫기</button></div>
+<div class="panel hidden" id="p-record"><div class="head"><h4>캡처·녹화</h4><button class="x">창 닫기</button></div>
   <div class="r"><button id="snapBtn" class="main">사진 찍기</button><button id="recBtn">녹화 시작</button></div>
   <div class="note">보이는 화면 그대로(그린 선, 잰 거리 포함) 찍어요. 다 찍으면 공유 단추로 카카오톡·메일·사진 앱에 보낼 수 있어요.</div></div>
-<div class="panel hidden" id="p-remote"><div class="head"><h4>컴퓨터 리모컨</h4><button class="x">닫기</button></div>
+<div class="panel hidden" id="p-remote"><div class="head"><h4>컴퓨터 리모컨</h4><button class="x">창 닫기</button><button class="off" data-off="remote">리모컨 끄기</button></div>
   <div class="r"><button id="remoteOn">휴대폰으로 컴퓨터 화면 돌리기</button></div>
   <div class="r" id="remoteViews"></div>
   <div class="r"><button id="remoteCap">컴퓨터 화면 캡처</button></div>
@@ -251,9 +254,9 @@ const base = location.pathname.replace(/[^/]*$/, '');
 let scene = { objects: [], views: {} }, ver = -1, follow = true, pcCam = null, dirty = true, live = false, linked = false;
 const meshes = new Map();          // gid -> {vao, count, lo, hi, colors}
 const local = new Map();           // id -> {visible, opacity} 휴대폰에서만 바꾼 것
-const cam = { pos: [0, 0, 100], focal: [0, 0, 0], up: [0, 1, 0], angle: 30, ortho: false };
+const cam = { pos: [0, 0, 100], focal: [0, 0, 0], up: [0, 1, 0], angle: 30, ortho: true };
 const marks = [], strokes = [];                 // 잰 거리 {a, b}, 그린 선 {c: 색, p: [3D 점 또는 null(끊김)]}
-let tool = null, pend = null, stroke = null, pen = '#e53935';
+let tool = null, pend = null, stroke = null, pen = '#e53935', cutLine = null;
 const art = { orig: null, busy: false, hist: [], pts: null };      // 교합기에 올린 상태
 const clip = { on: false, axis: 'x', t: 0.5, flip: false, n: [1, 0, 0], d: 0 };
 let cmp = null, cmpOn = false, cmpMode = 'split', split = 0.5, cmpAlpha = 0.5, pickFor = 'main';
@@ -481,8 +484,9 @@ canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointer
     down = { x: e.clientX, y: e.clientY, t: Date.now(), moved: false };
     divDrag = !!(cmp && cmpOn && cmpMode === 'split' && Math.abs(e.clientX - split * canvas.clientWidth) < 26);
     if (!divDrag && tool === 'draw') { stroke = { c: pen, p: [pickAt(e.clientX, e.clientY)] }; strokes.push(stroke); dirty = true; }
+    else if (!divDrag && tool === 'cut') { cutLine = [[e.clientX, e.clientY]]; dirty = true; }
     else if (!divDrag && tool !== 'measure' && tool !== 'art3') { const now = Date.now(); if (now - tapAt < 300) { fit(); touched(); } tapAt = now; }
-  } else { if (stroke) { if (stroke.p.filter(Boolean).length < 2) strokes.splice(strokes.indexOf(stroke), 1); stroke = null; dirty = true; } down = null; divDrag = false; }
+  } else { if (stroke) { if (stroke.p.filter(Boolean).length < 2) strokes.splice(strokes.indexOf(stroke), 1); stroke = null; dirty = true; } if (cutLine) { cutLine = null; dirty = true; } down = null; divDrag = false; }
   closePanels(); });
 canvas.addEventListener('pointermove', e => {
   if (!pts.has(e.pointerId)) return; const old = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
@@ -492,6 +496,7 @@ canvas.addEventListener('pointermove', e => {
     if (divDrag) { split = Math.min(0.97, Math.max(0.03, e.clientX / canvas.clientWidth)); dirty = true; return; }
     if (stroke) { const q = pickAt(e.clientX, e.clientY), lp = stroke.p[stroke.p.length - 1];
       if (!q || !lp || len(sub(q, lp)) > 0.05) { if (q || lp) stroke.p.push(q); dirty = true; } return; }
+    if (cutLine) { cutLine.push([e.clientX, e.clientY]); dirty = true; return; }
     if (tool === 'measure' && !(down && down.moved)) return;
     if (e.pointerType === 'mouse') return;
     orbit(e.clientX - old[0], e.clientY - old[1]); touched(); }
@@ -503,8 +508,9 @@ canvas.addEventListener('pointerup', e => {
   if (pts.size === 1 && tool === 'measure' && down && !down.moved && !divDrag && Date.now() - down.t < 600) measureTap(e.clientX, e.clientY);
   if (pts.size === 1 && tool === 'art3' && down && !down.moved && Date.now() - down.t < 600) artTap(e.clientX, e.clientY);
   if (stroke && pts.size === 1) { if (stroke.p.filter(Boolean).length < 2) strokes.splice(strokes.indexOf(stroke), 1); stroke = null; dirty = true; }
+  if (cutLine) { const L = cutLine; cutLine = null; dirty = true; if (pts.size === 1) cutAlong(L[0], L[L.length - 1]); }
   divDrag = false; });
-const up = e => { pts.delete(e.pointerId); last = null; nav = false; };
+const up = e => { pts.delete(e.pointerId); last = null; nav = false; if (cutLine && e.type === 'pointercancel') { cutLine = null; dirty = true; } };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.pow(1.0015, -e.deltaY)); touched(); }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault());
@@ -833,6 +839,7 @@ function drawOverlay() {
     oc.beginPath(); oc.moveTo(a[0], a[1]); oc.lineTo(b[0], b[1]); oc.strokeStyle = 'white'; oc.lineWidth = 5; oc.stroke(); oc.strokeStyle = '#1f456b'; oc.lineWidth = 2.5; oc.stroke();
     dotAt(a); dotAt(b); pill(len(sub(m.a, m.b)).toFixed(2) + ' mm', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 18); }
   if (pend) { const q = toScreen(pend); if (q) dotAt(q); }
+  if (cutLine && cutLine.length > 1) { oc.beginPath(); cutLine.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.strokeStyle = '#e53935'; oc.lineWidth = 3; oc.stroke(); }
   if (art.pts) { const two = art.pts.length >= 3;      // 지금 찍는 쪽의 점만 그린다
     if (two && art.meta) { const I = art.meta.incisal, p0 = [I[12], I[13], I[14]], a = toScreen(p0), b = toScreen(add(p0, mul([I[4], I[5], I[6]], 55)));      // 교합판의 정중선과 절치점
       if (a && b) { oc.setLineDash([7, 6]); oc.beginPath(); oc.moveTo(a[0], a[1]); oc.lineTo(b[0], b[1]); oc.strokeStyle = '#1f456b'; oc.lineWidth = 2; oc.stroke(); oc.setLineDash([]);
@@ -850,26 +857,32 @@ const PANELS = ['measure', 'draw', 'section', 'compare', 'art', 'jaw', 'record',
 let panel = null;
 const dockBtn = k => document.querySelector(`#dock [data-p="${k}"]`);
 function dockUI() {
-  for (const k of PANELS) dockBtn(k).classList.toggle('on', panel === k || (k === 'section' && clip.on) || (k === 'compare' && cmpOn) ||
+  for (const k of PANELS) dockBtn(k).classList.toggle('on', panel === k || tool === k || (k === 'section' && clip.on) || (k === 'compare' && cmpOn) ||
     (k === 'record' && !!rec) || (k === 'remote' && remote) || (k === 'jaw' && (jawS.x > 0 || jawS.play)));
-  const sg = panel === 'section' && grid; if (document.body.classList.contains('secgrid') !== sg) { document.body.classList.toggle('secgrid', sg); dirty = true; pickStale = true; }
+  const sg = panel === 'section' && grid && clip.on; if (document.body.classList.contains('secgrid') !== sg) { document.body.classList.toggle('secgrid', sg); dirty = true; pickStale = true; }
   dockBtn('jaw').classList.toggle('hidden', !scene.jaw); dockBtn('art').classList.toggle('hidden', live || !scene.objects.some(o => !o.art && !o.ghost));
   if (panel === 'art' && dockBtn('art').classList.contains('hidden')) closePanel();
   dockBtn('remote').classList.toggle('hidden', !live);
   if (!scene.jaw && panel === 'jaw') closePanel(); if (!live && panel === 'remote') closePanel();
 }
-function setTool(t) { if (t !== 'art3' && art.pts) ptsStop(); tool = t; if (t !== 'measure') pend = null; if (stroke) stroke = null; dirty = true; }
+function setTool(t) { if (t !== 'art3' && art.pts) ptsStop(); tool = t; if (t !== 'measure') pend = null; if (stroke) stroke = null; cutLine = null; dirty = true; if (panel === 'section') secUI(); }
 function openPanel(k) {
   closePanels(); for (const p of PANELS) $('p-' + p).classList.toggle('hidden', p !== k); panel = k;
   setTool(k === 'measure' || k === 'draw' ? k : null); document.body.classList.add('tooling');
   if (k === 'measure') $('mNote').textContent = '모델 위의 두 점을 차례로 누르면 거리(mm)가 나와요. 돌리기와 확대는 그대로 돼요.';
-  if (k === 'section') { if (!clip.on) setClip(clip.axis); gridOn(grid); }
+  if (k === 'section') { if (!clip.on) setTool('cut'); secUI(); }
   if (k === 'compare') cmpUI(); if (k === 'jaw') jawUI(); if (k === 'art') artUI(); if (k === 'remote') remoteUI();
   dockUI();
 }
-function closePanel() { if (panel) $('p-' + panel).classList.add('hidden'); panel = null; setTool(null); document.body.classList.remove('tooling'); dockUI(); }
-document.querySelectorAll('.panel .x').forEach(b => b.onclick = closePanel);
-document.querySelectorAll('#dock [data-p]').forEach(b => b.onclick = () => panel === b.dataset.p ? closePanel() : openPanel(b.dataset.p));
+// 창 닫기(keep): 창만 접고 기능은 그대로 둔다(재기·그리기는 계속 되고, 단면·비교·하악 자세는 남는다). 기능 끄기: 기능까지 끈다
+function closePanel(keep) { if (panel) $('p-' + panel).classList.add('hidden'); panel = null; if (!(keep === true && (tool === 'measure' || tool === 'draw'))) setTool(null); document.body.classList.remove('tooling'); dockUI(); }
+document.querySelectorAll('.panel .x').forEach(b => b.onclick = () => closePanel(true));
+document.querySelectorAll('#dock [data-p]').forEach(b => b.onclick = () => panel === b.dataset.p ? closePanel(true) : openPanel(b.dataset.p));
+const OFF = { measure: () => '재기를 껐어요. 잰 거리는 지울 때까지 남아 있어요.', draw: () => '그리기를 껐어요. 이제 한 손가락으로 돌릴 수 있어요.',
+  section: () => { clip.on = false; document.querySelectorAll('#cutAxes button').forEach(b => b.classList.remove('on')); return '단면을 껐어요.'; },
+  compare: () => { cmpOn = false; return '비교를 껐어요.'; }, jaw: () => { jawS.play = false; jawS.x = 0; jawUI(); return '다문 자리로 돌아왔어요.'; },
+  remote: () => { remote = false; remoteUI(); return '리모컨을 껐어요.'; } };
+document.querySelectorAll('.panel .off').forEach(b => b.onclick = () => { const t = OFF[b.dataset.off](); closePanel(); dirty = true; say(t, 2200); });
 
 // 거리 재기
 function measureTap(x, y) {
@@ -895,11 +908,33 @@ function setClip(axis) {
   clip.axis = axis; clip.on = true; clip.t = 0.5; $('cutPos').value = 500;
   clip.n = axis === 'x' ? [1, 0, 0] : axis === 'y' ? [0, 1, 0] : axis === 'z' ? [0, 0, 1] : basis()[2]; G.B = planeBasis(); G.fitted = false;
   document.querySelectorAll('#cutAxes button').forEach(b => b.classList.toggle('on', b.dataset.a === axis));
-  placeClip(); dockUI();
+  if (tool === 'cut') setTool(null); placeClip(); secUI(); dockUI();
 }
-function placeClip() {
-  const b = bounds(); if (!b) return; let lo = Infinity, hi = -Infinity;
+function clipRange() { const b = bounds(); if (!b) return null; let lo = Infinity, hi = -Infinity;
   for (let i = 0; i < 8; i++) { const v = dot(clip.n, [i & 1 ? b[1][0] : b[0][0], i & 2 ? b[1][1] : b[0][1], i & 4 ? b[1][2] : b[0][2]]); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  return [lo, hi]; }
+function unproj(x, y) {                 // 화면의 한 점 → 초점 깊이에 있는 공간의 점
+  const fr = FR, [X, Y, Z] = fr.B, zv = -dot(sub(fr.pos, cam.focal), Z), s = fr.ortho ? fr.h : -zv / fr.f;
+  return add(add(add(fr.pos, mul(X, (2 * x / canvas.clientWidth - 1 - fr.ox) * fr.asp * s)), mul(Y, (1 - 2 * y / canvas.clientHeight - fr.oy) * s)), mul(Z, zv)); }
+function cutAlong(a, b) {               // 화면에 그은 선을 따라 보는 방향으로 자른다
+  if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 30) return say('조금 더 길게 그어 주세요.', 2000);
+  const A = unproj(a[0], a[1]), B = unproj(b[0], b[1]), n = norm(cross(sub(B, A), FR.ortho ? FR.B[2] : sub(FR.pos, A)));
+  clip.axis = 'line'; clip.on = true; clip.n = n; G.B = planeBasis(); G.fitted = false;
+  document.querySelectorAll('#cutAxes button').forEach(b => b.classList.remove('on'));
+  const r = clipRange(); clip.t = r ? Math.min(1, Math.max(0, (dot(n, A) - r[0]) / (r[1] - r[0] || 1))) : .5; $('cutPos').value = Math.round(clip.t * 1000);
+  setTool(null); placeClip(); secUI(); dockUI(); say('그은 선을 따라 잘랐어요. 돌려서 잘린 면을 보세요.', 2600);
+}
+function secUI() {
+  const cut = tool === 'cut'; $('p-section').classList.toggle('grid', grid && clip.on); $('p-section').classList.toggle('nocut', !clip.on);
+  $('cutDraw').textContent = cut ? '긋기 그만두기' : clip.on ? '다시 긋기' : '선 그어 자르기'; $('cutDraw').classList.toggle('on', cut);
+  $('cutNote').textContent = cut ? '모델 위에서 자를 곳을 한 손가락으로 쭉 그으세요. 그은 선을 따라 화면 안쪽으로 잘라 보여요. 두 손가락으로는 옮기고 확대해요.'
+    : clip.on ? '잘린 안쪽 면은 붉게 보여요. 「창 닫기」를 눌러도 잘린 모습은 그대로예요.' : '「선 그어 자르기」를 누르고 자를 곳을 그으세요.';
+  for (const k of ['cutPos', 'cutFlip', 'gridBtn']) $(k).disabled = !clip.on;
+  $('gridBtn').classList.toggle('on', grid && clip.on); $('gridBtn').textContent = grid ? '모눈 창 닫기' : '모눈 창';
+}
+$('cutDraw').onclick = () => setTool(tool === 'cut' ? null : 'cut');
+function placeClip() {
+  const r = clipRange(); if (!r) return; const [lo, hi] = r;
   clip.d = lo + (hi - lo) * clip.t; const off = (clip.t - .5) * (hi - lo); G.marks.length = 0; G.pend = null; secDirty();
   $('cutVal').textContent = (off >= 0 ? '+' : '') + off.toFixed(1) + ' mm'; dirty = true;
 }
@@ -914,7 +949,7 @@ let grid = true;
 function secDirty() { G.dirty = true; G.redraw = true; }
 function planeBasis() {                // 단면을 정할 때의 화면 방향 그대로: u 오른쪽, v 위쪽. 그 뒤로 3D를 돌려도 모눈 창은 돌지 않는다
   const [X, Y, Z] = basis(); const n = dot(clip.n, Z) < 0 ? mul(clip.n, -1) : clip.n;
-  let u = sub(X, mul(n, dot(n, X))); if (len(u) < 1e-3) u = cross(Y, n); u = norm(u); return { u, v: cross(n, u) };
+  let u = sub(X, mul(n, dot(n, X))); if (len(u) < 0.3) u = cross(Y, n); u = norm(u); return { u, v: cross(n, u) };
 }
 function computeSegs() {
   const n = clip.n, d = clip.d, out = []; if (!G.B) G.B = planeBasis(); const { u, v } = G.B;
@@ -994,15 +1029,13 @@ g2.addEventListener('pointerup', gup); g2.addEventListener('pointercancel', e =>
 g2.addEventListener('wheel', e => { e.preventDefault(); zoomG(Math.pow(1.0015, -e.deltaY), e.clientX, e.clientY); }, { passive: false });
 function zoomG(k, x, y) { const b = g2.getBoundingClientRect(), px = x - b.left - b.width / 2, py = y - b.top - b.height / 2;
   const mx = G.cx + px / G.s, my = G.cy - py / G.s; G.s = Math.min(200, Math.max(0.5, G.s * k)); G.cx = mx - px / G.s; G.cy = my + py / G.s; G.redraw = true; }
-function gridOn(on) { grid = on; $('p-section').classList.toggle('grid', on); $('gridBtn').classList.toggle('on', on); $('gridBtn').textContent = on ? '모눈 창 닫기' : '모눈 창';
-  if (on) { G.fitted = false; secDirty(); $('gNote').textContent = '모눈 한 칸 1 mm · 윤곽 위 두 점을 누르면 거리 · 한 손가락: 옮기기 · 두 손가락: 확대'; } else $('gNote').textContent = '잘린 안쪽 면은 붉게 보여요.';
-  dockUI(); }
+function gridOn(on) { grid = on; if (on) { G.fitted = false; secDirty(); } $('gNote').textContent = '모눈 한 칸 1 mm · 윤곽 위 두 점을 누르면 거리 · 한 손가락: 옮기기 · 두 손가락: 확대'; secUI(); dockUI(); }
 $('gridBtn').onclick = () => gridOn(!grid);
 $('gFit').onclick = () => { G.B = planeBasis(); G.fitted = false; secDirty(); };
 $('gClear').onclick = () => { G.marks.length = 0; G.pend = null; G.redraw = true; };
 window.addEventListener('resize', () => { G.redraw = true; });
 
-$('cutOff').onclick = () => { clip.on = false; document.querySelectorAll('#cutAxes button').forEach(b => b.classList.remove('on')); closePanel(); dirty = true; };
+$('gNote').textContent = '모눈 한 칸 1 mm · 윤곽 위 두 점을 누르면 거리 · 한 손가락: 옮기기 · 두 손가락: 확대';
 
 // 전후 비교: 다른 장면 하나를 같은 시점으로 나란히(밀어 보기) 또는 겹쳐 본다
 async function cmpUI() {
@@ -1015,7 +1048,6 @@ async function cmpUI() {
     let r = row();
     btn(r, '밀어 보기', () => { cmpMode = 'split'; cmpOn = true; dirty = true; cmpUI(); }, cmpOn && cmpMode === 'split');
     btn(r, '겹쳐 보기', () => { cmpMode = 'over'; cmpOn = true; dirty = true; cmpUI(); }, cmpOn && cmpMode === 'over');
-    btn(r, '비교 끄기', () => { cmpOn = false; dirty = true; cmpUI(); }, !cmpOn);
     if (cmpOn && cmpMode === 'over') { r = row(); const sl = document.createElement('input'); sl.type = 'range'; sl.min = 0; sl.max = 100; sl.value = Math.round(cmpAlpha * 100);
       sl.oninput = () => { cmpAlpha = sl.value / 100; dirty = true; }; const t = document.createElement('span'); t.className = 'val'; t.textContent = '비교 장면 진하기'; r.append(t, sl); }
     if (cmpOn && cmpMode === 'split') note('가운데 세로선(◀ ▶)을 손가락으로 끌어서 좌우로 밀어 보세요.');
