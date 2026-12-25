@@ -112,6 +112,22 @@ body.consult .objs { display: none !important; }
 @media (orientation: portrait) { #p-section.grid { bottom: auto; height: 60vh; } }
 body.secgrid .orient { display: none; }
 body.consult .msg { top: calc(env(safe-area-inset-top) + 12px); }
+/* 유리 느낌: 창 뒤의 모델이 흐리게 비쳐 보인다. 창은 작게, 도구 창이 열리면 객체 목록은 접는다 */
+.bar, .dock, .cdock, .views, .panel, .objs { background: linear-gradient(135deg, rgba(255,255,255,.50), rgba(255,255,255,.24));
+  backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255,255,255,.7); box-shadow: 0 6px 22px rgba(20,35,50,.13), inset 0 1px 0 rgba(255,255,255,.85); }
+.bar, .dock, .cdock, .panel, .objs { border-radius: 18px; }
+button { background: rgba(255,255,255,.66); border-color: rgba(110,130,155,.42); }
+button.on { background: rgba(205,224,244,.9); } button.main { background: var(--main); }
+.panel select { background: rgba(255,255,255,.7); border-color: rgba(110,130,155,.42); }
+.panel { width: min(400px, calc(100% - 20px - env(safe-area-inset-left) - env(safe-area-inset-right))); max-height: 44%; padding: 8px 10px; }
+.panel .r { margin: 5px 0; gap: 5px; } .panel .r button { min-height: 32px; padding: 4px 9px; font-size: 13px; }
+.panel .head button { min-height: 30px; font-size: 13px; } .panel h4 { font-size: 14.5px; }
+.panel .note { font-size: 12px; color: #2f3b47; } .panel select { min-height: 32px; font-size: 13px; }
+.objs { width: min(300px, calc(100% - 20px - env(safe-area-inset-left) - env(safe-area-inset-right))); }
+.orow { border-top-color: rgba(110,130,155,.25); } .orow .name { font-size: 13px; padding: 4px 0; }
+@media (max-width: 1100px) { body.tooling .objs #rows, body.tooling .objs #oFold { display: none; } }
+#p-art.up .lab, #p-art.up select { font-size: 12px; } #p-art.up #aNote { display: none; }
 </style>
 </head>
 <body>
@@ -166,10 +182,10 @@ body.consult .msg { top: calc(env(safe-area-inset-top) + 12px); }
   <div class="note" id="aNote">상악·하악 스캔을 고르고 올리기를 누르면 교합평면과 정중선을 찾아 반조절성 교합기에 올려요. 두 스캔이 맞물려 있으면 그 관계 그대로 올라가요.</div></div>
 <div class="panel hidden" id="p-jaw"><div class="head"><h4>하악 움직여 보기</h4><button class="x">창 닫기</button><button class="off" data-off="jaw">움직이기 끄기</button></div>
   <div class="r" id="jawGs"><button data-g="auto">자동</button><button data-g="pin">교합기 기준</button><button data-g="teeth">치아 접촉 기준</button></div>
-  <div class="r" id="jawMs"><button data-m="open">벌리기</button><button data-m="protrusion">앞으로 (전방)</button><button data-m="right">오른쪽 (우측방)</button><button data-m="left">왼쪽 (좌측방)</button></div>
+  <div class="r" id="jawMs"><button data-m="open">개구 운동</button><button data-m="protrusion">전방 운동</button><button data-m="right">우측방 운동</button><button data-m="left">좌측방 운동</button></div>
   <div class="r"><input type="range" id="jawX" min="0" max="1000" value="0"><span class="val" id="jawVal"></span></div>
   <div class="r"><button id="jawPlay">▶ 움직여 보기</button><button id="jawHome">다문 자리로</button></div>
-  <div class="note" id="jawNote">컴퓨터 교합기의 수치(과로각·베넷각·절치 유도)대로 움직여요. 휴대폰에서는 치아 접촉은 계산하지 않아요.</div></div>
+  <div class="note" id="jawNote">컴퓨터 교합기의 수치(과두 경사각·베넷각·절치 유도)대로 움직여요. 휴대폰에서는 치아 접촉은 계산하지 않아요.</div></div>
 <div class="panel hidden" id="p-record"><div class="head"><h4>캡처·녹화</h4><button class="x">창 닫기</button></div>
   <div class="r"><button id="snapBtn" class="main">사진 찍기</button><button id="recBtn">녹화 시작</button></div>
   <div class="note">보이는 화면 그대로(그린 선, 잰 거리 포함) 찍어요. 다 찍으면 공유 단추로 카카오톡·메일·사진 앱에 보낼 수 있어요.</div></div>
@@ -275,7 +291,7 @@ function applyCam(c) {   // 컴퓨터 화면이 더 넓으면 그 가로 폭이 
   if ('parallel' in c) setOrtho(!!c.parallel); dirty = true; }
 window.addEventListener('resize', () => { if (follow && pcCam) applyCam(pcCam); });
 
-// ---------------------------------------------------------------- 메시 받기
+// ---------------------------------------------------------------- 메쉬 받기
 async function getMesh(gid) {
   const r = await fetch(base + 'api/mesh/' + gid); if (!r.ok) throw new Error('mesh ' + r.status);
   return buildMesh(await r.arrayBuffer(), 0);
@@ -677,7 +693,7 @@ function parseOBJ(buf) {
   return [new Float32Array(V), new Uint32Array(F), colored ? new Uint8Array(C) : null];
 }
 const PAL = [[0.93, 0.89, 0.80], [0.80, 0.87, 0.96], [0.96, 0.82, 0.80], [0.82, 0.93, 0.84], [0.91, 0.86, 0.97], [0.97, 0.92, 0.74]];
-function addScene(r) {                 // 지금 장면에 메시 파일을 더한다
+function addScene(r) {                 // 지금 장면에 메쉬 파일을 더한다
   if (live) { stopLive(); clearAll(); }
   const first = !scene.objects.length;
   for (const [g, m] of r.meshes) meshes.set(g, m);
@@ -843,7 +859,7 @@ function drawOverlay() {
   if (art.pts) { const two = art.pts.length >= 3;      // 지금 찍는 쪽의 점만 그린다
     if (two && art.meta) { const I = art.meta.incisal, p0 = [I[12], I[13], I[14]], a = toScreen(p0), b = toScreen(add(p0, mul([I[4], I[5], I[6]], 55)));      // 교합판의 정중선과 절치점
       if (a && b) { oc.setLineDash([7, 6]); oc.beginPath(); oc.moveTo(a[0], a[1]); oc.lineTo(b[0], b[1]); oc.strokeStyle = '#1f456b'; oc.lineWidth = 2; oc.stroke(); oc.setLineDash([]);
-        oc.beginPath(); oc.arc(a[0], a[1], 4, 0, 7); oc.fillStyle = '#1f456b'; oc.fill(); pill('앞니 끝 자리 · 점선은 정중선', a[0], a[1] + 22); } }
+        oc.beginPath(); oc.arc(a[0], a[1], 4, 0, 7); oc.fillStyle = '#1f456b'; oc.fill(); pill('전치 끝 자리 · 점선은 정중선', a[0], a[1] + 22); } }
     art.pts.forEach((p, i) => { if ((i >= 3) !== two) return; const q = toScreen(p); if (!q) return; oc.beginPath(); oc.arc(q[0], q[1], 6.5, 0, 7); oc.fillStyle = two ? '#1f6fd6' : '#f08a24'; oc.fill(); oc.lineWidth = 2; oc.strokeStyle = 'white'; oc.stroke();
       pill(String(i % 3 + 1), q[0], q[1] - 20); }); }
   if (cmp && cmpOn && cmpMode === 'split') { const x = split * W;
@@ -1071,11 +1087,11 @@ function dropCmp() { if (cmp) for (const m of cmp.meshes.values()) drop(m); cmp 
 
 // 하악 움직여 보기
 // ---- 치아 접촉으로 움직이기: 컴퓨터의 articulator.py(Contact, solve, choose)를 옮긴 것.
-// 좌표는 교합기 기준: 원점은 좌우 관절구의 가운데, X는 환자 왼쪽, Y는 위, Z는 앞.
+// 좌표는 교합기 기준: 원점은 좌우 과두의 가운데, X는 환자 왼쪽, Y는 위, Z는 앞.
 const JG = .2, JA0 = -60, JNA = 600, JNR = 800, JPIN = [0, 24.56, 125.97], JRAD = Math.PI / 180;
-const JWHY = { front: '앞니나 견치가 유도하고 있어 치아 접촉을 따라요.', teeth: '치아가 유도하고 있어 치아 접촉을 따라요.',
-  back: '앞니가 유도하지 않고 구치만 닿아요. 교합기 수치(과로각과 절치유도판)로 움직여요.', none: '이 운동에서는 닿는 치아가 없어 교합기 수치(과로각과 절치유도판)로 움직여요.' };
-function jCondyles(s, m, p) {           // 관절구가 과로를 따라 p mm 갔을 때의 (오른쪽, 왼쪽) 관절구 자리
+const JWHY = { front: '전치나 견치가 유도하고 있어 치아 접촉을 따라요.', teeth: '치아가 유도하고 있어 치아 접촉을 따라요.',
+  back: '전치가 유도하지 않고 구치만 닿아요. 교합기 수치(과두 경사각과 전방 유도판)로 움직여요.', none: '이 운동에서는 닿는 치아가 없어 교합기 수치(과두 경사각과 전방 유도판)로 움직여요.' };
+function jCondyles(s, m, p) {           // 과두가 과두로를 따라 p mm 갔을 때의 (오른쪽, 왼쪽) 과두 자리
   const w = s.width; let R = [-w / 2, 0, 0], L = [w / 2, 0, 0];
   if (m === 'protrusion') { const a = s.sci_r * JRAD, b = s.sci_l * JRAD; R = [0, -p * Math.sin(a), p * Math.cos(a)]; L = [0, -p * Math.sin(b), p * Math.cos(b)];
     const h = Math.sqrt(w * w - (R[1] - L[1]) ** 2 - (R[2] - L[2]) ** 2) / 2; R[0] = -h; L[0] = h; }
@@ -1083,13 +1099,13 @@ function jCondyles(s, m, p) {           // 관절구가 과로를 따라 p mm �
     const t = Math.min(p, i), f = (p - t) * Math.cos(g), N = [w / 2 - t - f * Math.tan(b), -(p - t) * Math.sin(g), f], W = [N[0] - Math.sqrt(w * w - N[1] * N[1] - N[2] * N[2]), 0, 0];
     if (right) { R = W; L = N; } else { R = [-N[0], N[1], N[2]]; L = [-W[0], 0, 0]; } }
   return [R, L]; }
-function jAxis(R, L) {                  // 관절구를 잇는 축의 틀: e는 축, u는 위, f는 앞
+function jAxis(R, L) {                  // 과두를 잇는 축의 틀: e는 축, u는 위, f는 앞
   let e = [L[0] - R[0], L[1] - R[1], L[2] - R[2]]; const n = Math.hypot(e[0], e[1], e[2]); e = e.map(v => v / n);
   let f = [-e[0] * e[2], -e[1] * e[2], 1 - e[2] * e[2]]; const k = Math.hypot(f[0], f[1], f[2]); f = f.map(v => v / k);
   return { e, f, u: [f[1] * e[2] - f[2] * e[1], f[2] * e[0] - f[0] * e[2], f[0] * e[1] - f[1] * e[0]], c: [(R[0] + L[0]) / 2, (R[1] + L[1]) / 2, (R[2] + L[2]) / 2] }; }
 function jPose(T, deg) { const c = Math.cos(deg * JRAD), s = Math.sin(deg * JRAD), { e, u, f, c: o } = T;   // 축 둘레로 deg만큼 벌린 하악의 이동(열 우선 16개)
   return [e[0], e[1], e[2], 0, u[0] * c + f[0] * s, u[1] * c + f[1] * s, u[2] * c + f[2] * s, 0, f[0] * c - u[0] * s, f[1] * c - u[1] * s, f[2] * c - u[2] * s, 0, o[0], o[1], o[2], 1]; }
-function jPin(s, T) {                   // 절치핀 끝이 유도판에 닿는 각도
+function jPin(s, T) {                   // 전방 유도핀 끝이 유도판에 닿는 각도
   const p = [JPIN[0], JPIN[1] + s.pin, JPIN[2]]; let lo = -20, hi = 40;
   for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2, c = Math.cos(m * JRAD), sn = Math.sin(m * JRAD), y = c * p[1] - sn * p[2], z = sn * p[1] + c * p[2];
     const q = [0, 1, 2].map(i => T.c[i] + T.e[i] * p[0] + T.u[i] * y + T.f[i] * z);
@@ -1126,7 +1142,7 @@ function jContact(up, lo, A) {          // 다문 자리에서 한 번 준비한
       if (h !== h) continue; const d = Math.atan2(U[n + 1], U[n + 2]) - h; if (d < 0) { H[q] += d; H[q + 1] += d; H[q + JNR] += d; H[q + JNR + 1] += d; } }
     r = jClear(C, T0); }
   C.rest = r ? r[0] : NaN; C.any = !!r; return C; }
-function jClear(C, T) {                 // 관절구가 T에 있을 때 상악 점 가운데 하악까지 남은 각도가 가장 작은 것 -> [각도, 점 번호]
+function jClear(C, T) {                 // 과두가 T에 있을 때 상악 점 가운데 하악까지 남은 각도가 가장 작은 것 -> [각도, 점 번호]
   const { U, H } = C, { e, u, f, c } = T; let best = Infinity, at = -1;
   for (let n = 0; n < U.length; n += 3) { const x = U[n] - c[0], y = U[n + 1] - c[1], z = U[n + 2] - c[2];
     const gx = (x * e[0] + y * e[1] + z * e[2] - JA0) / JG, uu = x * u[0] + y * u[1] + z * u[2], ff = x * f[0] + y * f[1] + z * f[2], gy = Math.hypot(uu, ff) / JG;
@@ -1171,15 +1187,15 @@ function jawUI() {
   const j = scene.jaw; if (!j) return;
   document.querySelectorAll('#jawMs button').forEach(b => b.classList.toggle('on', b.dataset.m === jawS.m));
   $('jawX').value = Math.round(jawS.x * 1000); const mm = jawS.x * j.max[jawS.m];
-  $('jawVal').textContent = (jawS.m === 'open' ? '절치핀 ' : '과두 ') + mm.toFixed(1) + ' mm';
+  $('jawVal').textContent = (jawS.m === 'open' ? '전방 유도핀 ' : '과두 ') + mm.toFixed(1) + ' mm';
   const can = !!jawTeeth(), g = can ? jawS.g : 'pin', open = jawS.m === 'open', md = j.modes && j.modesKey ? j.modes : null;
   document.querySelectorAll('#jawGs button').forEach(b => { b.classList.toggle('on', b.dataset.g === g); b.disabled = !can && b.dataset.g !== 'pin'; });
-  const nums = j.phone ? '휴대폰 교합기의 평균 수치(시상과로각 30°, 베넷각 15°, 절치유도 0°)' : '컴퓨터 교합기의 수치(과로각·베넷각·절치 유도)';
+  const nums = j.phone ? '휴대폰 교합기의 평균 수치(시상 과두 경사각 30°, 베넷각 15°, 절치 유도 0°)' : '컴퓨터 교합기의 수치(과두 경사각·베넷각·절치 유도)';
   $('jawNote').textContent = !can ? nums + '대로 움직여요. 치아 접촉 기준과 자동은 상악과 하악 스캔이 모두 교합기에 올라가 있을 때 쓸 수 있어요.'
-    : open ? '벌리기는 어느 기준에서나 관절축 둘레로 벌려요.'
+    : open ? '개구 운동은 어느 기준에서나 관절축 둘레로 벌려요.'
     : g === 'pin' ? '교합기 기준: ' + nums + '대로만 움직여요. 치아가 부딪혀도 그대로 지나가요.'
     : !md ? '치아 접촉을 아직 계산하지 않았어요.'
-    : g === 'teeth' ? '치아 접촉 기준: 관절구는 과로 방향으로 나가고, 그때그때 닿는 치아 면이 하악을 유도해요. 절치핀은 무시해요.'
+    : g === 'teeth' ? '치아 접촉 기준: 과두는 과두로 방향으로 나가고, 그때그때 닿는 치아 면이 하악을 유도해요. 전방 유도핀은 무시해요.'
     : '자동: ' + JWHY[md.why[jawS.m]];
   $('jawPlay').textContent = jawS.play ? '■ 멈추기' : '▶ 움직여 보기'; $('jawPlay').classList.toggle('on', jawS.play);
 }
@@ -1190,7 +1206,7 @@ $('jawX').oninput = () => { jawS.play = false; jawS.x = $('jawX').value / 1000; 
 $('jawPlay').onclick = () => { jawS.play = !jawS.play; jawS.t0 = performance.now(); if (!jawS.play) jawS.x = 0; jawGo(); };
 $('jawHome').onclick = () => { jawS.play = false; jawS.x = 0; jawUI(); dirty = true; dockUI(); };
 
-// 교합기에 올리기: 컴퓨터의 자동 마운팅(mount.js)으로 교합평면과 정중선을 찾아 반조절성 교합기의 절치점 틀에 맞춘다.
+// 교합기에 올리기: 컴퓨터의 자동 교합기 부착(mount.js)으로 교합평면과 정중선을 찾아 반조절성 교합기의 절치점 틀에 맞춘다.
 // 스캔 둘은 같은 변환으로 움직여 서로의 관계는 그대로다. 계산은 휴대폰 안에서만 하고 어디에도 보내지 않는다.
 const scans = () => scene.objects.filter(o => !o.ghost && !o.art);
 function artUI() {
@@ -1206,6 +1222,7 @@ function artUI() {
     lo.value = W ? W.id : art.guess ? L.find(o => String(o.id) !== up.value).id : '';
   }
   const on = scene.objects.some(o => o.art);
+  $('p-art').classList.toggle('up', on);
   $('aGo').textContent = art.busy ? '찾는 중…' : on ? '다시 올리기' : '교합기에 올리기'; $('aGo').disabled = art.busy;
   $('aMove').classList.toggle('hidden', !scene.jaw); $('aOff').classList.toggle('hidden', !on);
   const fix = on && mounted().length > 0; $('aFix').classList.toggle('hidden', !fix); if (!fix) $('aHandBox').classList.add('hidden');
@@ -1257,7 +1274,7 @@ $('aBack').onclick = () => { const h = art.hist.pop(); if (!h) return; jawS.x = 
 function triFrame(p, z) { const c = mul(add(add(p[0], p[1]), p[2]), 1 / 3); let n = norm(cross(sub(p[1], p[0]), sub(p[2], p[0]))); if (dot(n, z) < 0) n = mul(n, -1);
   let y = sub(p[0], mul(add(p[1], p[2]), .5)); y = norm(sub(y, mul(n, dot(y, n)))); const x = cross(y, n);
   return [x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, n[0], n[1], n[2], 0, c[0], c[1], c[2], 1]; }
-const PT = ['정중부(앞니 사이)', '한쪽 제1대구치', '반대쪽 제1대구치'], PLATE = '교합판';
+const PT = ['정중부(중절치 사이)', '한쪽 제1대구치', '반대쪽 제1대구치'], PLATE = '교합판';
 function ptsNote() { const n = art.pts.length, k = n % 3;
   $('aPtsNote').innerHTML = n < 3 ? `<b>① ${art.up ? '상악' : '하악'} 스캔</b>의 교합면에서 <b>${PT[k]}</b>를 눌러 주세요. (${n + 1} / 6)<br>누르기 쉽게 이 스캔만 보이게 했어요. 돌리고 확대해도 돼요.`
     : `<b>② 교합판</b>에서 그 점이 놓일 자리를 같은 순서로 눌러 주세요. 지금은 <b>${PT[k]}</b> 자리예요. (${n + 1} / 6)<br>교합판만 보이게 했어요.`; }
@@ -1419,7 +1436,7 @@ function buildCdock() {
   add('천천히 돌리기', () => setSpin(!spin), 'cSpin');
   add('그리기', () => { setTool(tool === 'draw' ? null : 'draw'); $('cDraw').classList.toggle('on', tool === 'draw'); }, 'cDraw');
   add('지우기', () => { strokes.length = 0; marks.length = 0; pend = null; dirty = true; });
-  if (scene.jaw) add('입 벌리기·다물기', () => { jawS.m = 'open'; jawS.play = !jawS.play; jawS.t0 = performance.now(); if (!jawS.play) jawS.x = 0; $('cJaw').classList.toggle('on', jawS.play); dirty = true; }, 'cJaw');
+  if (scene.jaw) add('개구·폐구', () => { jawS.m = 'open'; jawS.play = !jawS.play; jawS.t0 = performance.now(); if (!jawS.play) jawS.x = 0; $('cJaw').classList.toggle('on', jawS.play); dirty = true; }, 'cJaw');
   if (cmp) add('전후 비교', () => { cmpOn = !cmpOn; dirty = true; $('cCmp').classList.toggle('on', cmpOn); }, 'cCmp').classList.toggle('on', cmpOn);
   add('녹화', () => rec ? stopRec() : startRec(), 'cRec').classList.toggle('on', !!rec);
 }

@@ -1,5 +1,5 @@
 // OnDento: 인터넷이 없어도 화면이 열리게 뼈대 파일만 보관한다. 모델 자료(api)는 보관하지 않는다.
-const NAME = 'dental-viewer-15', SHELL = ['./', 'index.html', 'manifest.json', 'icon.png', 'mount.js', 'articulator.dmv'];
+const NAME = 'dental-viewer-16', SHELL = ['./', 'index.html', 'manifest.json', 'icon.png', 'mount.js', 'articulator.dmv'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(NAME).then(c => c.addAll(SHELL)).catch(() => 0)); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== NAME && x !== 'shared').map(x => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {

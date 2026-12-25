@@ -1,5 +1,5 @@
 // OnDento: 구강스캔을 교합기에 올릴 자리를 휴대폰에서 찾는다. 컴퓨터 프로그램의 meshcad/mounting.py(locate, arch, tooth_area, _best, _agree, _odd, guess_jaws)를 그대로 옮긴 것이다. 치아 번호를 읽어 올리는 것만 빠져 있다.
-// 틀(M)은 4x4 행 우선 배열이다. 원점 앞니 끝의 정중선, Y 뒤쪽, Z 교합면이 향하는 쪽(상악 기준 아래).
+// 틀(M)은 4x4 행 우선 배열이다. 원점 전치 끝의 정중선, Y 뒤쪽, Z 교합면이 향하는 쪽(상악 기준 아래).
 // 점들은 [x0, y0, z0, x1, ...] 모양의 Float64Array로 다룬다. 계산만 있고 화면과는 무관하다.
 'use strict';
 const Mount = (() => {
@@ -247,10 +247,10 @@ const Mount = (() => {
       back = [];
       for (const s of [-1, 1]) { let p = null;
         for (const [lo, hi] of [[24, 36], [20, 44], [14, 60]]) { p = tip(i => s * u[i] > 10 && v[i] < front - lo && v[i] > front - hi); if (p !== null && dot(p, d) > top - 4) break; p = null; }
-        if (p === null) throw new MountError('양쪽 어금니 자리를 찾지 못했어요.'); back.push(p); }
+        if (p === null) throw new MountError('양쪽 구치 자리를 찾지 못했어요.'); back.push(p); }
       const ex = add(mul(x, r2[0]), mul(y, r2[1])); ey = add(mul(x, a2[0]), mul(y, a2[1])); ahead = ey; mid = mul(ex, x0);
       if (inc.length) I = mul(inc.reduce(add), 1 / inc.length);
-      else { I = mul(add(back[0], back[1]), .5); I = add(I, mul(ey, front - dot(I, ey))); notes = ['앞니가 없어 치열궁 모양으로 앞쪽 위치를 짐작했어요.']; }
+      else { I = mul(add(back[0], back[1]), .5); I = add(I, mul(ey, front - dot(I, ey))); notes = ['전치가 없어 치열궁 모양으로 앞쪽 위치를 짐작했어요.']; }
       I = add(I, mul(ex, x0 - dot(I, ex)));
       if (inc.length) { let nn = unit(cross(sub(back[0], I), sub(back[1], I))); if (dot(nn, d) < 0) nn = mul(nn, -1);
         if (dot(nn, d) < .9) break; const done = dot(nn, d) > .999999; d = nn; if (done) break; }
@@ -341,7 +341,7 @@ const Mount = (() => {
     for (let i = 0; i < nv; i++) { const p = pt(V, i); if (gc.any([dot(p, x), dot(p, y)], reach)) { out[i] = 1; sum++; } }
     out.sum = sum; return out; }
   function masked(V, t) { const idx = []; for (let i = 0; i < t.length; i++) if (t[i]) idx.push(i); return pick(V, idx); }
-  function apart(A, B) {               // 두 틀의 차이: (교합면 각도, 정중선 각도, 앞니 거리 mm)
+  function apart(A, B) {               // 두 틀의 차이: (교합면 각도, 정중선 각도, 전치 거리 mm)
     const a = k => Math.acos(Math.min(1, Math.max(-1, A[0][k] * B[0][k] + A[1][k] * B[1][k] + A[2][k] * B[2][k]))) * 180 / Math.PI;
     return [a(2), a(1), Math.hypot(A[0][3] - B[0][3], A[1][3] - B[1][3], A[2][3] - B[2][3])]; }
   function agree(upper, lower, e) {    // 상악과 하악에서 여러 방법으로 찾은 틀 가운데 서로 가장 많이 일치하는 것 -> [틀, 일치한 수, 찾은 수]
@@ -360,7 +360,7 @@ const Mount = (() => {
     let own = all(k).filter(i => !got[i][1]); if (!own.length) own = all(k);         // 상악에서 찾은 것이 있으면 그중 가운데 것
     const n = cnt(k); k = own.reduce((a, b) => tot(b, own) < tot(a, own) ? b : a);
     return [got[k][0], n, got.length]; }
-  function odd(M, teeth) {             // 이 틀에서 본 치열이 얼마나 이상한지. 좌우가 대칭이고 앞니 뒤쪽에 놓이고 앞보다 뒤가 넓으면 0에 가깝다
+  function odd(M, teeth) {             // 이 틀에서 본 치열이 얼마나 이상한지. 좌우가 대칭이고 전치 뒤쪽에 놓이고 앞보다 뒤가 넓으면 0에 가깝다
     let out = 0;
     for (const V of teeth) { const n = count(V), P = new Float64Array(n * 3), x = new Float64Array(n), y = new Float64Array(n);
       for (let i = 0; i < n; i++) { const p = [V[3 * i] - M[0][3], V[3 * i + 1] - M[1][3], V[3 * i + 2] - M[2][3]];
@@ -381,7 +381,7 @@ const Mount = (() => {
     const [M, k, n] = agree(main, other, e);
     if (a) return M && k >= 4 && odd(M, teeth) < odd(a.M, teeth) - .3 ? [M, []] : [a.M, a.notes];
     if (!M || k < 4 || (2 * k < n && odd(M, teeth.length ? teeth : [every(main.V, Math.floor(count(main.V) / 12000))]) > ODD)) throw err;
-    return [M, ['어금니가 빠졌거나 치열이 짧아 여러 방법으로 견주어 자리를 정했어요. 교합판과 정중선이 맞는지 확인해 주세요.']]; }
+    return [M, ['구치가 빠졌거나 치열이 짧아 여러 방법으로 견주어 자리를 정했어요. 교합판과 정중선이 맞는지 확인해 주세요.']]; }
   function single(V, F) {
     const d = facing(V, F);
     if (d) { const [M, notes] = best({ V, F }, null, d, () => arch(V, d)), W = every(V, Math.floor(count(V) / 100000)), n = count(W), X = new Float64Array(n), Y = new Float64Array(n), Z = new Float64Array(n);
