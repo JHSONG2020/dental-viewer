@@ -138,7 +138,6 @@ body.game .bar > button { pointer-events: auto; order: 4; border-radius: 14px; m
 body.game .bar > button.on { background: rgba(205,224,244,.96); }
 body.game .bar .title { display: block !important; order: 3; min-width: 0; text-align: center; font-size: 13px; font-weight: 500; color: var(--sub); }
 body.game .bar #fileBtn { order: 1; } body.game .bar #listBtn { order: 2; }
-body.game .bar #fit { display: none; }      /* 전체 보기는 오른쪽 아래 큰 단추로 */
 /* 가운데 아래: 도구 줄. 칸마다 왼쪽 위에 숫자 키(키보드 1~9)를 적는다 */
 body.game .dock { left: 50%; right: auto; transform: translateX(-50%); max-width: calc(100% - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); gap: 4px; counter-reset: slot; }
 body.game .dock button { position: relative; width: 58px; min-height: 52px; padding: 14px 2px 3px; font-size: 12px; line-height: 1.15; white-space: normal; word-break: keep-all;
@@ -150,16 +149,16 @@ body.game .dock button.on { background: var(--main); border-color: var(--main); 
 @media (pointer: coarse) { body.game .dock button::before { display: none; } body.game .dock button { padding-top: 3px; } }
 /* 도구 줄이 높아진 만큼 창을 위로 올려 겹치지 않게 한다 */
 body.game .panel, body.game .offer { bottom: calc(env(safe-area-inset-bottom) + 84px); }
-/* 오른쪽 아래: 자주 누르는 단추. 왼쪽 아래: 하악 운동 조종판. 좁은 화면에서는 도구 줄 위에, 넓은 화면에서는 도구 줄 옆에 놓는다 */
+/* 오른쪽 아래: 되돌리기·다시 하기(거리 측정·마크업·교합기 자리 고치기를 쓸 때만 보인다). 왼쪽 아래: 하악 운동 조종판. 좁은 화면에서는 도구 줄 위에, 넓은 화면에서는 도구 줄 옆에 놓는다 */
 .quick { display: none; position: fixed; right: var(--R); bottom: calc(env(safe-area-inset-bottom) + 78px); width: 0; height: 0; }
-body.game .quick { display: block; }
+body.game .quick.on { display: block; }
 .quick button { position: absolute; right: 0; bottom: 0; width: 52px; height: 52px; min-height: 0; padding: 0 2px; border-radius: 50%; font-size: 11.5px; line-height: 1.15; white-space: normal; word-break: keep-all;
   background: rgba(255,255,255,.84); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 4px 12px rgba(20,35,50,.2); }
 .quick button:active { background: var(--soft); }
-.quick #qFit { width: 68px; height: 68px; font-size: 13px; font-weight: 600; background: var(--main); color: white; border: 2px solid white; }
-.quick #qSnap { transform: translate(-8px, -96px); } .quick #qFront { transform: translate(-70px, -70px); } .quick #qUndo { transform: translate(-96px, -8px); }
+.quick button { width: 58px; height: 58px; font-size: 11px; } .quick button b { display: block; font-size: 21px; line-height: 1; font-weight: 500; }
+.quick #qUndo { transform: translate(-66px, 0); background: var(--main); color: white; border: 2px solid white; }
+.quick button:disabled { opacity: .45; }
 body.consult .quick, body.filing .quick, body.secgrid .quick { display: none !important; }
-@media (max-width: 759px) { body.game.tooling .quick { display: none; } }
 @media (min-width: 760px) { body.game .quick, body.game .pad { bottom: calc(env(safe-area-inset-bottom) + 10px); } body.game .dock { max-width: calc(100% - 330px); } }
 @media (orientation: landscape) and (max-height: 520px) { body.game .panel { max-height: calc(100% - 136px - env(safe-area-inset-top)); } }
 body.game .objs { top: calc(env(safe-area-inset-top) + 58px); bottom: auto; z-index: 5; }
@@ -201,11 +200,11 @@ body.game.tooling .pad, body.consult .pad, body.filing .pad { display: none !imp
 </div>
 <div class="panel hidden" id="p-measure"><div class="head"><h4>거리 측정</h4><button class="x">창 닫기</button><button class="off" data-off="measure">거리 측정 끄기</button></div>
   <div class="note" id="mNote">모델 위의 두 점을 차례로 누르면 거리(mm)가 나와요. 돌리기와 확대는 그대로 돼요.</div>
-  <div class="r"><button id="mUndo">마지막 지우기</button><button id="mClear">모두 지우기</button></div></div>
+  <div class="r"><button id="mUndo">되돌리기</button><button id="mClear">모두 지우기</button></div></div>
 <div class="panel hidden" id="p-draw"><div class="head"><h4>마크업</h4><button class="x">창 닫기</button><button class="off" data-off="draw">마크업 끄기</button></div>
   <div class="r" id="pens"></div>
   <div class="note">한 손가락으로 모델 위에 그려요. 두 손가락으로 옮기고 확대해요. 돌리려면 「마크업 끄기」를 누르세요(창 닫기만 누르면 계속 그릴 수 있어요). 그린 선은 모델에 붙어서 같이 돌아가요.</div>
-  <div class="r"><button id="dUndo">마지막 지우기</button><button id="dClear">모두 지우기</button></div></div>
+  <div class="r"><button id="dUndo">되돌리기</button><button id="dClear">모두 지우기</button></div></div>
 <div class="panel hidden" id="p-section"><div class="head"><h4>단면 보기</h4><button class="x">창 닫기</button><button class="off" data-off="section">단면 끄기</button></div>
   <div class="r"><button id="cutDraw" class="main">선 그어 자르기</button><button id="cutFlip">반대쪽 보기</button><button id="gridBtn">모눈 창</button><button id="gFit" class="gonly">맞추기</button><button id="gClear" class="gonly">거리 지우기</button></div>
   <div class="note" id="cutNote"></div>
@@ -245,7 +244,7 @@ body.game.tooling .pad, body.consult .pad, body.filing .pad { display: none !imp
   <div class="r"><button id="remoteCap">컴퓨터 화면 캡처</button></div>
   <div class="note">켜 두면 휴대폰에서 돌리고 확대하는 대로 컴퓨터 화면도 같이 움직여요. 캡처는 컴퓨터의 캡처 폴더에 저장돼요.</div></div>
 <div class="pad hidden" id="pad" title="끌면 하악이 움직여요. 손을 떼면 다문 자리로 돌아가요."><span class="pu">전방</span><span class="pd">개구</span><span class="pl">우측방</span><span class="pr">좌측방</span><i></i></div>
-<div class="quick" id="quick"><button id="qFit" title="화면에 꽉 차게 맞춰요">전체 보기</button><button id="qSnap" title="지금 화면을 사진으로 남겨요">사진</button><button id="qFront" title="정면에서 봐요">정면</button><button id="qUndo" title="마지막에 잰 거리나 그린 선을 지워요">마지막 지우기</button></div>
+<div class="quick" id="quick"><button id="qUndo" title="방금 한 것을 되돌려요 (Ctrl+Z)"><b>↶</b>되돌리기</button><button id="qRedo" title="되돌린 것을 다시 해요 (Ctrl+Y)"><b>↷</b>다시 하기</button></div>
 <div class="cdock" id="cdock"></div>
 <div class="recdot hidden" id="recDot">● 녹화 0:00</div>
 <div class="offer hidden" id="offer"><div class="t" id="offerT"></div><div class="r"><button id="offerNo">닫기</button><button id="offerGo" class="main">공유·저장</button></div></div>
@@ -325,7 +324,8 @@ const local = new Map();           // id -> {visible, opacity} 휴대폰에서�
 const cam = { pos: [0, 0, 100], focal: [0, 0, 0], up: [0, 1, 0], angle: 30, ortho: true };
 const marks = [], strokes = [];                 // 잰 거리 {a, b}, 그린 선 {c: 색, p: [3D 점 또는 null(끊김)]}
 let tool = null, pend = null, stroke = null, pen = '#e53935', cutLine = null;
-const art = { orig: null, busy: false, hist: [], pts: null };      // 교합기에 올린 상태
+const art = { orig: null, busy: false, hist: [], redo: [], pts: null };
+const redoM = [], redoS = [];      // 되돌린 거리·선(다시 하기용)      // 교합기에 올린 상태
 const clip = { on: false, axis: 'x', t: 0.5, flip: false, n: [1, 0, 0], d: 0 };
 let cmp = null, cmpOn = false, cmpMode = 'split', split = 0.5, cmpAlpha = 0.5, pickFor = 'main';
 const jawS = { m: 'open', g: 'auto', x: 0, play: false, t0: 0 };   // x: 0(다문 자리)~1(최대)
@@ -551,7 +551,7 @@ canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointer
   if (pts.size === 1) {
     down = { x: e.clientX, y: e.clientY, t: Date.now(), moved: false };
     divDrag = !!(cmp && cmpOn && cmpMode === 'split' && Math.abs(e.clientX - split * canvas.clientWidth) < 26);
-    if (!divDrag && tool === 'draw') { stroke = { c: pen, p: [pickAt(e.clientX, e.clientY)] }; strokes.push(stroke); dirty = true; }
+    if (!divDrag && tool === 'draw') { stroke = { c: pen, p: [pickAt(e.clientX, e.clientY)] }; strokes.push(stroke); redoS.length = 0; dirty = true; }
     else if (!divDrag && tool === 'cut') { cutLine = [[e.clientX, e.clientY]]; dirty = true; }
     else if (!divDrag && tool !== 'measure' && tool !== 'art3') { const now = Date.now(); if (now - tapAt < 300) { fit(); touched(); } tapAt = now; }
   } else { if (stroke) { if (stroke.p.filter(Boolean).length < 2) strokes.splice(strokes.indexOf(stroke), 1); stroke = null; dirty = true; } if (cutLine) { cutLine = null; dirty = true; } down = null; divDrag = false; }
@@ -645,8 +645,8 @@ $('oAll').onclick = () => { if (!confirm('화면의 객체를 모두 뺄까요?\
 
 // ---------------------------------------------------------------- 파일과 보관함 (컴퓨터 없이 보기)
 function clearAll() { for (const m of meshes.values()) drop(m); meshes.clear(); local.clear(); scene = { objects: [], views: {} }; ver = -1; sel = null;
-  marks.length = 0; strokes.length = 0; pend = null; jawS.x = 0; jawS.play = false; art.orig = null; art.hist = []; art.pts = null; }
-function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.42</small></h2>
+  marks.length = 0; strokes.length = 0; redoM.length = 0; redoS.length = 0; pend = null; jawS.x = 0; jawS.play = false; art.orig = null; art.hist = []; art.redo = []; art.pts = null; }
+function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.43</small></h2>
     <ol><li>위의 <b>파일</b> → <b>파일 열기</b>를 눌러요.</li>
     <li>휴대폰에 저장된 <b>STL·PLY·OBJ·dmv</b> 파일을 골라요. 여러 개를 한 번에 골라도 돼요.<br><span class="s">메일 첨부는 먼저 「파일에 저장」해 두세요.</span></li>
     <li>열린 뒤 <b>보관함에 넣기</b>를 고르면, 다음부터 <b>파일 → 보관함</b>에서 인터넷 없이 열려요.</li></ol>
@@ -966,11 +966,11 @@ document.querySelectorAll('.panel .off').forEach(b => b.onclick = () => { const 
 function measureTap(x, y) {
   const p = pickAt(x, y); if (!p) return say('모델 위를 눌러 주세요.', 1500);
   if (!pend) { pend = p; $('mNote').textContent = '두 번째 점을 누르세요.'; }
-  else { marks.push({ a: pend, b: p }); $('mNote').textContent = `거리 ${len(sub(pend, p)).toFixed(2)} mm · 두 점을 더 누르면 또 재요.`; pend = null; }
+  else { marks.push({ a: pend, b: p }); redoM.length = 0; $('mNote').textContent = `거리 ${len(sub(pend, p)).toFixed(2)} mm · 두 점을 더 누르면 또 재요.`; pend = null; }
   dirty = true;
 }
-$('mUndo').onclick = () => { if (pend) pend = null; else marks.pop(); dirty = true; };
-$('mClear').onclick = () => { marks.length = 0; pend = null; dirty = true; };
+$('mUndo').onclick = () => { if (pend) pend = null; else if (marks.length) redoM.push(marks.pop()); dirty = true; };
+$('mClear').onclick = () => { marks.length = 0; redoM.length = 0; pend = null; dirty = true; };
 
 // 그려서 메모
 const PENS = ['#e53935', '#1e63c4', '#111111', '#f4b400', '#2e9d57'];
@@ -978,8 +978,8 @@ for (const c of PENS) { const b = document.createElement('button'); b.className 
   b.onclick = () => { pen = c; penUI(); }; $('pens').appendChild(b); }
 function penUI() { [...$('pens').children].forEach((b, i) => b.classList.toggle('on', PENS[i] === pen)); }
 penUI();
-$('dUndo').onclick = () => { strokes.pop(); dirty = true; };
-$('dClear').onclick = () => { strokes.length = 0; dirty = true; };
+$('dUndo').onclick = () => { if (strokes.length) redoS.push(strokes.pop()); dirty = true; };
+$('dClear').onclick = () => { strokes.length = 0; redoS.length = 0; dirty = true; };
 
 // 단면
 function setClip(axis) {
@@ -1313,7 +1313,7 @@ function artOff(restore = true) {
   for (const o of scene.objects.filter(o => o.art)) { local.delete(o.id); const m = meshes.get(o.gid); if (m) drop(m); meshes.delete(o.gid); }
   scene.objects = scene.objects.filter(o => !o.art);
   if (restore && art.orig) for (const o of scene.objects) if (art.orig[o.id]) o.M = art.orig[o.id];
-  art.orig = null; art.hist = []; if (scene.jaw && scene.jaw.phone) { scene.jaw = null; jawS.x = 0; jawS.play = false; }
+  art.orig = null; art.hist = []; art.redo = []; if (scene.jaw && scene.jaw.phone) { scene.jaw = null; jawS.x = 0; jawS.play = false; }
 }
 // ---- 올린 자리 고치기: 상악·하악 스캔을 언제나 함께 움직인다
 const mounted = () => scene.objects.filter(o => !o.art && art.orig && art.orig[o.id]);
@@ -1324,13 +1324,14 @@ function boxOf(L) { const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9];
 function artMove(D, keep = true) {
   const L = mounted(); if (!L.length) return;
   jawS.x = 0; jawS.play = false;
-  if (keep) { art.hist.push(L.map(o => [o, o.M])); if (art.hist.length > 60) art.hist.shift(); }
+  if (keep) { art.hist.push(L.map(o => [o, o.M])); if (art.hist.length > 60) art.hist.shift(); art.redo = []; }
   for (const o of L) { o.M = mmul(D, o.M); if (scene.jaw && scene.jaw.base[o.id]) scene.jaw.base[o.id] = o.M; }
   dirty = true; pickStale = true; secDirty(); artUI();
 }
-$('aBack').onclick = () => { const h = art.hist.pop(); if (!h) return; jawS.x = 0; jawS.play = false;
+function artStep(from, to) { const h = from.pop(); if (!h) return; jawS.x = 0; jawS.play = false; to.push(h.map(([o]) => [o, o.M]));
   for (const [o, M] of h) { o.M = M; if (scene.jaw && scene.jaw.base[o.id]) scene.jaw.base[o.id] = M; }
-  dirty = true; pickStale = true; secDirty(); artUI(); };
+  dirty = true; pickStale = true; secDirty(); artUI(); }
+$('aBack').onclick = () => artStep(art.hist, art.redo);
 // 세 점(정중부, 양쪽 제1대구치)이 만드는 틀: 원점은 세 점의 가운데, Z는 세 점 평면의 법선(z 쪽), Y는 대구치 가운데에서 정중부 쪽.
 // 법선의 방향을 따로 정하므로 대구치를 어느 쪽부터 누르든 좌우가 뒤집히지 않는다.
 function triFrame(p, z) { const c = mul(add(add(p[0], p[1]), p[2]), 1 / 3); let n = norm(cross(sub(p[1], p[0]), sub(p[2], p[0]))); if (dot(n, z) < 0) n = mul(n, -1);
@@ -1430,7 +1431,7 @@ $('aGo').onclick = async () => {
       D = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, to[0] - c[0], to[1] - c[1], to[2] - c[2], 1];
     } else { const R = r.M, Fc = [R[0][0], R[1][0], R[2][0], 0, R[0][1], R[1][1], R[2][1], 0, R[0][2], R[1][2], R[2][2], 0, R[0][3], R[1][3], R[2][3], 1];
       D = mmul(meta.incisal, rigidInv(Fc)); }
-    art.orig = {}; art.hist = []; for (const o of [up, lo]) if (o) { art.orig[o.id] = orig[o.id] || o.M; o.M = mmul(D, art.orig[o.id]); }
+    art.orig = {}; art.hist = []; art.redo = []; for (const o of [up, lo]) if (o) { art.orig[o.id] = orig[o.id] || o.M; o.M = mmul(D, art.orig[o.id]); }
     const ids = {}; for (const [g, m] of a.meshes) meshes.set(g, m);
     for (const o of a.objects) { ids[o.id] = nextId; scene.objects.push({ ...o, id: nextId++, art: true }); }
     const j = meta.jaw, jaw = { phone: true, ids: [], base: {}, motions: j.motions, max: j.max, frame: j.frame, setup: j.setup, teeth: { upper: up ? [up.id] : [], lower: lo ? [lo.id] : [] } };
@@ -1515,8 +1516,23 @@ $('remoteCap').onclick = () => post({ capture: 1 }).then(r => r && say('컴퓨�
   pad.addEventListener('pointerdown', e => { e.preventDefault(); pad.setPointerCapture(e.pointerId); id = e.pointerId; move(e); });
   pad.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
   pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up); }
-$('qFit').onclick = () => { fit(); dirty = true; }; $('qSnap').onclick = () => snap(); $('qFront').onclick = () => lookFrom('Front');
-$('qUndo').onclick = () => { if (tool === 'draw' && strokes.length) $('dUndo').click(); else if (pend || marks.length) $('mUndo').click(); else if (strokes.length) $('dUndo').click(); else say('지울 표시가 없어요.'); };
+// 오른쪽 아래 되돌리기·다시 하기: 지금 쓰는 기능(마크업, 거리 측정, 교합기 자리 고치기)에 맞춰 한 단계씩
+function undoCtx() { if (document.body.classList.contains('consult')) return null; if (tool === 'draw') return 'draw'; if (tool === 'measure') return 'measure';
+  return (panel === 'art' || tool === 'art3') && mounted().length ? 'art' : null; }
+function canUndo(c) { return c === 'draw' ? strokes.length > 0 : c === 'measure' ? !!pend || marks.length > 0 : c === 'art' ? (art.pts && art.pts.length > 0) || art.hist.length > 0 : false; }
+function canRedo(c) { return c === 'draw' ? redoS.length > 0 : c === 'measure' ? !pend && redoM.length > 0 : c === 'art' ? !(art.pts && art.pts.length) && art.redo.length > 0 : false; }
+function undo() { const c = undoCtx(); if (!canUndo(c)) return; if (c === 'draw') $('dUndo').click(); else if (c === 'measure') $('mUndo').click();
+  else if (art.pts && art.pts.length) $('aPtsUndo').click(); else $('aBack').click(); quickUI(); }
+function redo() { const c = undoCtx(); if (!canRedo(c)) return; if (c === 'draw') strokes.push(redoS.pop()); else if (c === 'measure') marks.push(redoM.pop()); else artStep(art.redo, art.hist);
+  dirty = true; quickUI(); }
+function quickUI() { const q = $('quick'), c = game ? undoCtx() : null; q.classList.toggle('on', !!c); if (!c) return;
+  $('qUndo').disabled = !canUndo(c); $('qRedo').disabled = !canRedo(c);
+  let b = '';      // 좁은 화면에서는 열린 창 바로 위에 놓는다
+  if (panel && innerWidth < 760) { const r = $('p-' + panel).getBoundingClientRect(); if (r.height) b = (innerHeight - r.top + 8) + 'px'; }
+  if (q.style.bottom !== b) q.style.bottom = b; }
+$('qUndo').onclick = undo; $('qRedo').onclick = redo; setInterval(quickUI, 200);
+document.addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; const k = e.key.toLowerCase();
+  if (k !== 'z' && k !== 'y') return; if (!undoCtx()) return; e.preventDefault(); (k === 'y' || e.shiftKey) ? redo() : undo(); });
 // 키보드: 숫자 키는 아래 도구 줄의 그 칸, Esc는 열린 창 닫기(모서리 배치일 때만)
 document.addEventListener('keydown', e => { if (!game || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || document.body.classList.contains('consult')) return;
   if (e.key === 'Escape' && panel) return closePanel(true);
@@ -1539,7 +1555,7 @@ function buildCdock() {
   add('위', () => lookFrom('Top')); add('아래', () => lookFrom('Bottom'));
   add('천천히 돌리기', () => setSpin(!spin), 'cSpin');
   add('마크업', () => { setTool(tool === 'draw' ? null : 'draw'); $('cDraw').classList.toggle('on', tool === 'draw'); }, 'cDraw');
-  add('지우기', () => { strokes.length = 0; marks.length = 0; pend = null; dirty = true; });
+  add('지우기', () => { strokes.length = 0; marks.length = 0; redoM.length = 0; redoS.length = 0; pend = null; dirty = true; });
   if (scene.jaw) { add('하악 운동', () => { cJawOn = !cJawOn; if (!cJawOn) { jawS.play = false; jawS.x = 0; dirty = true; } buildCdock(); }, 'cJaw').classList.toggle('on', cJawOn);
     if (cJawOn) for (const [m, t] of [['open', '개구'], ['protrusion', '전방'], ['left', '좌측방'], ['right', '우측방']])      // 누르면 그 운동을 되풀이하고, 다시 누르면 멈춘다
       add(t, () => { const same = jawS.play && jawS.m === m; jawS.m = m; jawS.play = !same; jawS.t0 = performance.now(); if (same) jawS.x = 0; jawGo(); buildCdock(); }).classList.toggle('on', jawS.play && jawS.m === m); }
