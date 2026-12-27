@@ -102,8 +102,12 @@ body.consult .bar, body.consult .dock, body.consult .orient, body.consult .panel
 body.consult .objs { display: none !important; }
 @media (max-width: 640px) { body.tooling .objs { display: none; } }
 #p-art.fixing > .r:not(#aFix), #p-art.fixing > #aNote { display: none; }
-.amt input[type=number] { width: 62px; min-height: 30px; font-size: 13px; padding: 2px 4px; border: 1px solid rgba(110,130,155,.42); border-radius: 8px; background: rgba(255,255,255,.8); } .amt input[type=range] { min-width: 80px; }
-.pm6 button { flex: 1; min-height: 36px; font-weight: 600; } .pm6 button[data-m] { font-size: 18px; }
+.amt input[type=number] { flex: none; width: 50px; min-height: 30px; font-size: 13px; padding: 2px 4px; border: 1px solid rgba(110,130,155,.42); border-radius: 8px; background: rgba(255,255,255,.8); } .amt input[type=range] { min-width: 50px; } .amt span { flex: none; }
+.amt button { flex: none; width: 38px; min-height: 34px; padding: 0; font-size: 18px; font-weight: 600; } .amt input[type=range] { flex: 1; } .panel .r.amt { flex-wrap: nowrap; }
+/* 자잘한 설명은 ? 단추를 눌렀을 때만 보인다 */
+.panel .tip { display: none; } .panel.tips .tip { display: block; }
+.panel .qm { flex: none; width: 30px; min-height: 30px; padding: 0; border-radius: 50%; font-weight: 700; color: var(--main); } #aFix #aPts, #aFix #aHand { flex: 1; }
+body.game #aBack, body.game #aPtsUndo { display: none; }      /* 모서리 배치에서는 오른쪽 아래 되돌리기 단추가 대신한다 */
 .nudge { display: grid; grid-template-columns: auto repeat(3, 1fr); gap: 5px 6px; align-items: center; margin: 6px 0; font-size: 13px; }
 .nudge b { text-align: center; } .nudge .pm { display: flex; gap: 4px; } .nudge .pm button { flex: 1; min-height: 36px; padding: 2px 0; font-size: 17px; font-weight: 600; }
 #p-section .gonly, #p-section.nocut .conly { display: none; } #p-section.grid button.gonly { display: inline-block; } #p-section.grid div.gonly { display: block; } #p-section.grid #cutNote { white-space: normal; }
@@ -219,15 +223,13 @@ body.game.tooling .pad, body.consult .pad, body.filing .pad { display: none !imp
   <div class="r"><span class="lab">상악</span><select id="aUp"></select></div>
   <div class="r"><span class="lab">하악</span><select id="aLo"></select></div>
   <div class="r"><button id="aGo" class="main">교합기에 올리기</button><button id="aMove" class="hidden">하악 운동</button><button id="aOff" class="hidden">교합기 빼기</button></div>
-  <div class="r hidden" id="aFix"><button id="aPts">3점으로 맞추기</button><button id="aHand">손으로 옮기기</button><button id="aBack" disabled>한 단계 되돌리기</button></div>
-  <div class="hidden" id="aPtsBox"><div class="r" id="aPtsJaw"><button id="aPtsU">상악 스캔에서 누르기</button><button id="aPtsL">하악 스캔에서 누르기</button></div><div class="note" id="aPtsNote"></div><div class="r"><button id="aPtsUndo">마지막 점 지우기</button><button id="aPtsMan">교합판 자리도 직접 누르기</button><button id="aPtsStop">그만두기</button></div></div>
+  <div class="r hidden" id="aFix"><button id="aPts">3점으로 맞추기</button><button id="aHand">손으로 옮기기</button><button id="aBack" disabled>한 단계 되돌리기</button><button class="qm" id="aTip" title="설명 보기">?</button></div>
+  <div class="hidden" id="aPtsBox"><div class="r" id="aPtsJaw"><button id="aPtsU">상악 스캔에서 누르기</button><button id="aPtsL">하악 스캔에서 누르기</button></div><div class="note" id="aPtsNote"></div><div class="r"><button id="aPtsUndo">마지막 점 지우기</button><button id="aPtsMan" title="교합판에서 놓일 자리 세 점도 직접 눌러요">교합판 자리도 직접</button><button id="aPtsStop">그만두기</button></div></div>
   <div class="hidden" id="aHandBox">
     <div class="r" id="aDrag"><span class="lab" style="width:auto">끌면</span><button data-d="move" class="on">스캔 이동</button><button data-d="turn">스캔 회전</button><button data-d="">화면 돌리기</button></div>
-    <div class="r amt"><span class="lab" style="width:auto">이동</span><input type="range" id="aMm" min="0.1" max="10" step="0.1" value="1"><input type="number" id="aMmN" min="0.1" max="50" step="0.1" value="1"><span>mm</span></div>
-    <div class="r pm6"><button data-m="-1,0" title="화면에서 왼쪽으로">←</button><button data-m="0,1" title="화면에서 위로">↑</button><button data-m="0,-1" title="화면에서 아래로">↓</button><button data-m="1,0" title="화면에서 오른쪽으로">→</button></div>
-    <div class="r amt"><span class="lab" style="width:auto">회전</span><input type="range" id="aDeg" min="0.5" max="30" step="0.5" value="2"><input type="number" id="aDegN" min="0.1" max="180" step="0.5" value="2"><span>°</span></div>
-    <div class="r pm6"><button data-t="1" title="화면에서 시계 반대 방향으로">⟲ 왼쪽으로 돌리기</button><button data-t="-1" title="화면에서 시계 방향으로">⟳ 오른쪽으로 돌리기</button></div>
-    <div class="note">지금 보는 방향을 기준으로 움직여요. 앞뒤로 옮기려면 옆이나 위에서 본 뒤 옮기세요. 상악과 하악은 함께 움직이고, 회전은 스캔의 가운데를 중심으로 돌아요.</div></div>
+    <div class="r amt"><button data-m="-1,0" title="화면에서 왼쪽으로">←</button><button data-m="0,1" title="화면에서 위로">↑</button><button data-m="0,-1" title="화면에서 아래로">↓</button><button data-m="1,0" title="화면에서 오른쪽으로">→</button><input type="range" id="aMm" min="0.1" max="10" step="0.1" value="1" title="한 번에 옮기는 양"><input type="number" id="aMmN" min="0.1" max="50" step="0.1" value="1"><span>mm</span></div>
+    <div class="r amt"><button data-t="1" title="화면에서 왼쪽으로(시계 반대 방향) 돌리기">⟲</button><button data-t="-1" title="화면에서 오른쪽으로(시계 방향) 돌리기">⟳</button><input type="range" id="aDeg" min="0.5" max="30" step="0.5" value="2" title="한 번에 돌리는 양"><input type="number" id="aDegN" min="0.1" max="180" step="0.5" value="2"><span>°</span></div>
+    <div class="note tip">화살표는 이동, ⟲ ⟳ 는 회전이에요. 옆의 막대나 숫자 칸으로 한 번에 움직이는 양을 정해요. 지금 보는 방향을 기준으로 움직이니, 앞뒤로 옮기려면 옆이나 위에서 본 뒤 옮기세요. 상악과 하악은 함께 움직이고, 회전은 스캔의 가운데를 중심으로 돌아요. 되돌리기는 오른쪽 아래 단추예요.</div></div>
   <div class="note" id="aNote">상악·하악 스캔을 고르고 올리기를 누르면 교합평면과 정중선을 찾아 반조절성 교합기에 올려요. 두 스캔이 맞물려 있으면 그 관계 그대로 올라가요.</div></div>
 <div class="panel hidden" id="p-jaw"><div class="head"><h4>하악 운동</h4><button class="x">창 닫기</button><button class="off" data-off="jaw">하악 운동 끄기</button></div>
   <div class="r" id="jawGs"><button data-g="auto">자동</button><button data-g="pin">교합기 기준</button><button data-g="teeth">치아 접촉 기준</button></div>
@@ -237,7 +239,7 @@ body.game.tooling .pad, body.consult .pad, body.filing .pad { display: none !imp
   <div class="note" id="jawNote">컴퓨터 교합기의 수치(과두 경사각·베넷각·절치 유도)대로 움직여요. 휴대폰에서는 치아 접촉은 계산하지 않아요.</div></div>
 <div class="panel hidden" id="p-record"><div class="head"><h4>캡처·녹화</h4><button class="x">창 닫기</button></div>
   <div class="r"><button id="snapBtn" class="main">사진 찍기</button><button id="recBtn">녹화 시작</button></div>
-  <div class="note">보이는 화면 그대로(그린 선, 잰 거리 포함) 찍어요. 다 찍으면 공유 단추로 카카오톡·메일·사진 앱에 보낼 수 있어요.</div></div>
+  <div class="note">보이는 화면 그대로(그린 선, 잰 거리 포함) 찍어요. 다 찍으면 「저장」은 사진 앱에 바로 넣고, 「공유」는 카카오톡·메일 등으로 보내요.</div></div>
 <div class="panel hidden" id="p-remote"><div class="head"><h4>컴퓨터 리모컨</h4><button class="x">창 닫기</button><button class="off" data-off="remote">리모컨 끄기</button></div>
   <div class="r"><button id="remoteOn">휴대폰으로 컴퓨터 화면 돌리기</button></div>
   <div class="r" id="remoteViews"></div>
@@ -247,7 +249,7 @@ body.game.tooling .pad, body.consult .pad, body.filing .pad { display: none !imp
 <div class="quick" id="quick"><button id="qUndo" title="방금 한 것을 되돌려요 (Ctrl+Z)"><b>↶</b>되돌리기</button><button id="qRedo" title="되돌린 것을 다시 해요 (Ctrl+Y)"><b>↷</b>다시 하기</button></div>
 <div class="cdock" id="cdock"></div>
 <div class="recdot hidden" id="recDot">● 녹화 0:00</div>
-<div class="offer hidden" id="offer"><div class="t" id="offerT"></div><div class="r"><button id="offerNo">닫기</button><button id="offerGo" class="main">공유·저장</button></div></div>
+<div class="offer hidden" id="offer"><div class="t" id="offerT"></div><div class="r"><button id="offerNo">닫기</button><button id="offerGo">공유</button><button id="offerSave" class="main">저장</button></div></div>
 <div class="msg hidden" id="msg"></div>
 <script src="mount.js"></script>
 <script>
@@ -646,7 +648,7 @@ $('oAll').onclick = () => { if (!confirm('화면의 객체를 모두 뺄까요?\
 // ---------------------------------------------------------------- 파일과 보관함 (컴퓨터 없이 보기)
 function clearAll() { for (const m of meshes.values()) drop(m); meshes.clear(); local.clear(); scene = { objects: [], views: {} }; ver = -1; sel = null;
   marks.length = 0; strokes.length = 0; redoM.length = 0; redoS.length = 0; pend = null; jawS.x = 0; jawS.play = false; art.orig = null; art.hist = []; art.redo = []; art.pts = null; }
-function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.43</small></h2>
+function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.44</small></h2>
     <ol><li>위의 <b>파일</b> → <b>파일 열기</b>를 눌러요.</li>
     <li>휴대폰에 저장된 <b>STL·PLY·OBJ·dmv</b> 파일을 골라요. 여러 개를 한 번에 골라도 돼요.<br><span class="s">메일 첨부는 먼저 「파일에 저장」해 두세요.</span></li>
     <li>열린 뒤 <b>보관함에 넣기</b>를 고르면, 다음부터 <b>파일 → 보관함</b>에서 인터넷 없이 열려요.</li></ol>
@@ -1340,9 +1342,9 @@ function triFrame(p, z) { const c = mul(add(add(p[0], p[1]), p[2]), 1 / 3); let 
 const PT = ['정중부(중절치 사이)', '한쪽 제1대구치', '반대쪽 제1대구치'], PLATE = '교합판';
 function ptsNote() { const n = art.pts.length, k = n % 3, all = art.manual ? 6 : 3;
   $('aPtsJaw').classList.toggle('hidden', !art.both); $('aPtsU').classList.toggle('on', art.up); $('aPtsL').classList.toggle('on', !art.up); $('aPtsMan').classList.toggle('on', !!art.manual);
-  $('aPtsNote').innerHTML = n < 3 ? `<b>${art.manual ? '① ' : ''}${art.up ? '상악' : '하악'} 스캔</b>의 교합면에서 <b>${PT[k]}</b>를 눌러 주세요. (${n + 1} / ${all})<br>`
-      + (art.manual ? '누르기 쉽게 이 스캔만 보이게 했어요. 돌리고 확대해도 돼요.' : '세 점을 누르면 교합판의 정해진 자리(전치 끝 자리와 정중선)에 바로 올려요.') + ' 제1대구치의 선택은 좌우 순서는 상관없어요.'
-    : `<b>② 교합판</b>에서 그 점이 놓일 자리를 같은 순서로 눌러 주세요. 지금은 <b>${PT[k]}</b> 자리예요. (${n + 1} / 6)<br>교합판만 보이게 했어요. 스캔을 볼 때와 같은 쪽에서 보여 드려요. 대구치 자리의 선택도 좌우 순서는 상관없어요.`; }
+  $('aPtsNote').innerHTML = n < 3 ? `<b>${art.manual ? '① ' : ''}${art.up ? '상악' : '하악'} 스캔</b>의 교합면에서 <b>${PT[k]}</b>를 눌러 주세요. (${n + 1} / ${all})<span class="tip">`
+      + (art.manual ? '누르기 쉽게 이 스캔만 보이게 했어요. 돌리고 확대해도 돼요.' : '세 점을 누르면 교합판의 정해진 자리(전치 끝 자리와 정중선)에 바로 올려요.') + ' 제1대구치의 선택은 좌우 순서는 상관없어요.</span>'
+    : `<b>② 교합판</b>에서 그 점이 놓일 자리를 같은 순서로 눌러 주세요. 지금은 <b>${PT[k]}</b> 자리예요. (${n + 1} / 6)<span class="tip">교합판만 보이게 했어요. 스캔을 볼 때와 같은 쪽에서 보여 드려요. 대구치 자리의 선택도 좌우 순서는 상관없어요.</span>`; }
 function ptsShow(phase) {              // 1: 찍을 스캔만, 2: 교합판만, 0: 원래대로
   const plate = scene.objects.filter(o => o.art && o.name === PLATE), L = mounted(), one = art.one || L[0];
   for (const o of scene.objects) { if (o.ghost) continue; const l = { ...(local.get(o.id) || {}) };
@@ -1400,6 +1402,7 @@ const amount = id => { const v = parseFloat($(id).value); return v > 0 ? v : 0; 
 document.querySelectorAll('#aHandBox [data-m]').forEach(b => b.onclick = () => { const d = b.dataset.m.split(',').map(Number), k = amount('aMmN'); if (k) artShift(d[0] * k, d[1] * k, true); });
 document.querySelectorAll('#aHandBox [data-t]').forEach(b => b.onclick = () => { const k = amount('aDegN'); if (k) artTurn(+b.dataset.t * k * Math.PI / 180, true); });
 art.drag = 'move';
+$('aTip').onclick = () => { $('aTip').classList.toggle('on', $('p-art').classList.toggle('tips')); };
 document.querySelectorAll('#aDrag button').forEach(b => b.onclick = () => { art.drag = b.dataset.d; document.querySelectorAll('#aDrag button').forEach(x => x.classList.toggle('on', x === b)); });
 const handOn = () => !$('aHandBox').classList.contains('hidden') && !$('p-art').classList.contains('hidden') && art.drag && mounted().length > 0;
 function handDrag(old, now) {            // 한 손가락(마우스 왼쪽)으로 끌 때. 처음 움직일 때만 되돌리기 자리를 남긴다
@@ -1461,16 +1464,26 @@ function stamp() { const d = new Date(), z = n => String(n).padStart(2, '0'); re
 function offer(blob, name, text) {      // 공유는 손가락으로 누른 순간에만 열리므로 단추를 한 번 더 보여 준다
   $('offerT').textContent = text; $('offer').classList.remove('hidden');
   $('offerGo').onclick = () => { $('offer').classList.add('hidden'); share(blob, name); };
+  $('offerSave').onclick = () => { $('offer').classList.add('hidden'); save(blob, name); };
 }
 $('offerNo').onclick = () => $('offer').classList.add('hidden');
+const b64 = blob => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000); say('다운로드(파일)에 저장했어요.', 3500); }
+// 저장: iPhone 앱에서는 사진 앱에 바로 넣는다. 예전에 빌드한 앱이면 공유 창으로, 브라우저에서는 다운로드로
+async function save(blob, name) {
+  const mh = window.webkit && window.webkit.messageHandlers;
+  if (mh && mh.save) { say('사진 앱에 넣는 중…', 8000); mh.save.postMessage({ name, data: await b64(blob) }); return; }
+  if (mh && mh.share) return share(blob, name);
+  download(blob, name);
+}
+window.savedToPhotos = (ok, why) => say(ok ? '사진 앱에 저장했어요.' : '저장하지 못했어요' + (why ? ': ' + why : '.'), ok ? 2500 : 7000);
 async function share(blob, name) {
   const h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.share;   // iPhone 앱: 앱의 공유 창
-  if (h) { const d = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
-    h.postMessage({ name, data: d }); return; }
+  if (h) { h.postMessage({ name, data: await b64(blob) }); return; }
   const f = new File([blob], name, { type: blob.type });
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000); say('다운로드(파일)에 저장했어요.', 3500);
+  download(blob, name);
 }
 function snap() { snapWant = b => b ? offer(b, `캡처_${stamp()}.png`, '사진을 찍었어요.') : say('찍지 못했어요.', 3000); dirty = true; }
 function startRec() {
