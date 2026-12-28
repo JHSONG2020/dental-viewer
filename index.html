@@ -250,7 +250,7 @@ body.game .pad { display: block; }
   <div class="note tip fixtip"><b>3점으로 맞추기</b>: 스캔에서 정중부(중절치 사이)와 양쪽 제1대구치, 세 점을 누르면 교합판의 정해진 자리에 다시 올려요. 저절로 올린 자리가 틀렸을 때 써요.<br><b>손으로 옮기기</b>: 올린 스캔을 끌거나 화살표·돌리기 단추로 조금씩 옮겨요.<br>두 방법 모두 상악과 하악이 함께 움직이고, 오른쪽 아래 「되돌리기」로 한 단계씩 되돌릴 수 있어요. <b>다시 올리기</b>는 처음부터 저절로 다시 올리고, <b>교합기 빼기</b>는 교합기를 치우고 스캔을 원래 자리로 돌려요.</div>
   <div class="hidden" id="aPtsBox"><div class="r" id="aPtsJaw"><button id="aPtsU">상악 스캔에서 누르기</button><button id="aPtsL">하악 스캔에서 누르기</button></div><div class="note" id="aPtsNote"></div><div class="r"><button id="aPtsUndo">마지막 점 지우기</button><button id="aPtsMan" title="교합판에서 놓일 자리 세 점도 직접 눌러요">교합판 자리도 직접</button><button id="aPtsStop">그만두기</button></div></div>
   <div class="hidden" id="aHandBox">
-    <div class="r" id="aDrag"><span class="lab" style="width:auto">끌면</span><button data-d="move" class="on">스캔 이동</button><button data-d="turn">스캔 회전</button><button data-d="">화면 돌리기</button></div>
+    <div class="r" id="aDrag"><span class="lab" style="width:auto">터치</span><button data-d="move" class="on">스캔 이동</button><button data-d="turn">스캔 회전</button><button data-d="">화면 돌리기</button></div>
     <div class="r amt"><button data-m="-1,0" title="화면에서 왼쪽으로">←</button><button data-m="0,1" title="화면에서 위로">↑</button><button data-m="0,-1" title="화면에서 아래로">↓</button><button data-m="1,0" title="화면에서 오른쪽으로">→</button><input type="range" id="aMm" min="0.1" max="10" step="0.1" value="1" title="한 번에 옮기는 양"><input type="number" id="aMmN" min="0.1" max="50" step="0.1" value="1"><span>mm</span></div>
     <div class="r amt"><button data-t="1" title="화면에서 왼쪽으로(시계 반대 방향) 돌리기">⟲</button><button data-t="-1" title="화면에서 오른쪽으로(시계 방향) 돌리기">⟳</button><input type="range" id="aDeg" min="0.5" max="30" step="0.5" value="2" title="한 번에 돌리는 양"><input type="number" id="aDegN" min="0.1" max="180" step="0.5" value="2"><span>°</span></div>
     <div class="note tip">화살표는 이동, ⟲ ⟳ 는 회전이에요. 옆의 막대나 숫자 칸으로 한 번에 움직이는 양을 정해요. 지금 보는 방향을 기준으로 움직이니, 앞뒤로 옮기려면 옆이나 위에서 본 뒤 옮기세요. 상악과 하악은 함께 움직이고, 회전은 스캔의 가운데를 중심으로 돌아요. 되돌리기는 오른쪽 아래 단추예요.</div></div>
@@ -682,7 +682,7 @@ $('oAll').onclick = () => { if (!confirm('화면의 객체를 모두 뺄까요?\
 // ---------------------------------------------------------------- 파일과 보관함 (컴퓨터 없이 보기)
 function clearAll() { for (const m of meshes.values()) drop(m); meshes.clear(); local.clear(); scene = { objects: [], views: {} }; ver = -1; sel = null;
   marks.length = 0; strokes.length = 0; redoM.length = 0; redoS.length = 0; pend = null; jawS.x = 0; jawS.play = false; art.orig = null; art.hist = []; art.redo = []; art.pts = null; }
-function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.59</small></h2>
+function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.60</small></h2>
     <ol><li>위의 <b>파일</b> → <b>파일 열기</b>를 눌러요.</li>
     <li>휴대폰에 저장된 <b>STL·PLY·OBJ·dmv</b> 파일을 골라요. 여러 개를 한 번에 골라도 돼요.<br><span class="s">메일 첨부는 먼저 「파일에 저장」해 두세요.</span></li>
     <li>열린 뒤 <b>보관함에 넣기</b>를 고르면, 다음부터 <b>파일 → 보관함</b>에서 인터넷 없이 열려요.</li></ol>
