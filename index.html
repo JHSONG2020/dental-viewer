@@ -208,14 +208,14 @@ body.game.tooling .pad, body.consult .pad, body.filing .pad { display: none !imp
   <button data-p="art" class="hidden">교합기</button><button data-p="jaw" class="hidden">하악 운동</button><button data-p="remote" class="hidden">리모컨</button><button id="consultBtn">상담 모드</button>
 </div>
 <div class="panel hidden" id="p-measure"><div class="head"><h4>거리 측정</h4><button class="x">창 닫기</button><button class="off" data-off="measure">거리 측정 끄기</button></div>
-  <div class="note" id="mNote">모델 위의 두 점을 차례로 누르면 거리(mm)가 나와요. 돌리기와 확대는 그대로 돼요.</div>
+  <div class="note" id="mNote">모델 위의 두 점을 차례로 누르면 거리(mm)가 나와요. 끝점을 눌러 끌면 자리를 옮겨요.</div>
   <div class="r"><button id="mUndo">되돌리기</button><button id="mClear">모두 지우기</button></div></div>
 <div class="panel hidden" id="p-draw"><div class="head"><h4>마크업</h4><button class="x">창 닫기</button><button class="off" data-off="draw">마크업 끄기</button></div>
   <div class="r" id="pens"></div>
   <div class="note">한 손가락으로 모델 위에 그려요. 두 손가락으로 옮기고 확대해요. 돌리려면 「마크업 끄기」를 누르세요(창 닫기만 누르면 계속 그릴 수 있어요). 그린 선은 모델에 붙어서 같이 돌아가요.</div>
   <div class="r"><button id="dUndo">되돌리기</button><button id="dClear">모두 지우기</button></div></div>
 <div class="panel hidden" id="p-section"><div class="head"><h4>단면 보기</h4><button class="x">창 닫기</button><button class="off" data-off="section">단면 끄기</button></div>
-  <div class="r"><button id="cutDraw" class="main">선 그어 자르기</button><button id="cutFlip">반대쪽 보기</button><button id="gridBtn">모눈 창</button><button id="gFit" class="gonly">맞추기</button><button id="gClear" class="gonly">거리 지우기</button></div>
+  <div class="r"><button id="cutDraw" class="main">선 그어 자르기</button><button id="cutFlip">반대쪽 보기</button><button id="gridBtn">모눈 창</button><button id="gClear" class="gonly">거리 지우기</button></div>
   <div class="note" id="cutNote"></div>
   <canvas id="g2" class="gonly"></canvas>
   <div class="note gonly" id="gNote"></div>
@@ -557,6 +557,7 @@ canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointer
   nav = e.pointerType === 'mouse' && e.button !== 0; if (nav) { closePanels(); return; }
   if (pts.size === 1) {
     down = { x: e.clientX, y: e.clientY, t: Date.now(), moved: false };
+    if (tool === 'measure') down.grab = markGrab(e.clientX, e.clientY, e.pointerType === 'mouse' ? 11 : 24);
     divDrag = !!(cmp && cmpOn && cmpMode === 'split' && Math.abs(e.clientX - split * canvas.clientWidth) < 26);
     if (!divDrag && tool === 'draw') { stroke = { c: pen, p: [pickAt(e.clientX, e.clientY)] }; strokes.push(stroke); redoS.length = 0; dirty = true; }
     else if (!divDrag && tool === 'cut') { cutLine = [[e.clientX, e.clientY]]; dirty = true; }
@@ -572,6 +573,8 @@ canvas.addEventListener('pointermove', e => {
     if (stroke) { const q = pickAt(e.clientX, e.clientY), lp = stroke.p[stroke.p.length - 1];
       if (!q || !lp || len(sub(q, lp)) > 0.05) { if (q || lp) stroke.p.push(q); dirty = true; } return; }
     if (cutLine) { cutLine.push([e.clientX, e.clientY]); dirty = true; return; }
+    if (tool === 'measure' && down && down.grab) { if (down.moved) { const q = pickAt(e.clientX, e.clientY), g = down.grab;
+        if (q) { g.m[g.k] = q; $('mNote').textContent = `거리 ${len(sub(g.m.a, g.m.b)).toFixed(2)} mm · 끝점을 끌어 옮기는 중`; dirty = true; } } return; }
     if (tool === 'measure' && !(down && down.moved)) return;
     if (down && !tool && handOn()) { if (down.moved) handDrag(old, [e.clientX, e.clientY]); return; }
     if (e.pointerType === 'mouse') return;
@@ -653,7 +656,7 @@ $('oAll').onclick = () => { if (!confirm('화면의 객체를 모두 뺄까요?\
 // ---------------------------------------------------------------- 파일과 보관함 (컴퓨터 없이 보기)
 function clearAll() { for (const m of meshes.values()) drop(m); meshes.clear(); local.clear(); scene = { objects: [], views: {} }; ver = -1; sel = null;
   marks.length = 0; strokes.length = 0; redoM.length = 0; redoS.length = 0; pend = null; jawS.x = 0; jawS.play = false; art.orig = null; art.hist = []; art.redo = []; art.pts = null; }
-function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.46</small></h2>
+function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.47</small></h2>
     <ol><li>위의 <b>파일</b> → <b>파일 열기</b>를 눌러요.</li>
     <li>휴대폰에 저장된 <b>STL·PLY·OBJ·dmv</b> 파일을 골라요. 여러 개를 한 번에 골라도 돼요.<br><span class="s">메일 첨부는 먼저 「파일에 저장」해 두세요.</span></li>
     <li>열린 뒤 <b>보관함에 넣기</b>를 고르면, 다음부터 <b>파일 → 보관함</b>에서 인터넷 없이 열려요.</li></ol>
@@ -955,7 +958,7 @@ function setTool(t) { if (t !== 'art3' && art.pts) ptsStop(); tool = t; if (t !=
 function openPanel(k) {
   closePanels(); for (const p of PANELS) $('p-' + p).classList.toggle('hidden', p !== k); panel = k;
   setTool(k === 'measure' || k === 'draw' ? k : null); document.body.classList.add('tooling');
-  if (k === 'measure') $('mNote').textContent = '모델 위의 두 점을 차례로 누르면 거리(mm)가 나와요. 돌리기와 확대는 그대로 돼요.';
+  if (k === 'measure') $('mNote').textContent = '모델 위의 두 점을 차례로 누르면 거리(mm)가 나와요. 끝점을 눌러 끌면 자리를 옮겨요.';
   if (k === 'section') { if (!clip.on) setTool('cut'); secUI(); }
   if (k === 'compare') cmpUI(); if (k === 'jaw') jawUI(); if (k === 'art') artUI(); if (k === 'remote') remoteUI();
   dockUI();
@@ -971,6 +974,10 @@ const OFF = { measure: () => '거리 측정을 껐어요. 잰 거리는 지울 �
 document.querySelectorAll('.panel .off').forEach(b => b.onclick = () => { const t = OFF[b.dataset.off](); closePanel(); dirty = true; say(t, 2200); });
 
 // 거리 재기
+function markGrab(x, y, r) {            // 누른 자리 가까이의 끝점(화면에서 r px 안)
+  const b = canvas.getBoundingClientRect(); x -= b.left; y -= b.top; let best = null, bd = r * r;
+  for (const m of marks) for (const k of ['a', 'b']) { const q = toScreen(m[k]); if (!q) continue; const e = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (e < bd) { bd = e; best = { m, k }; } }
+  return best; }
 function measureTap(x, y) {
   const p = pickAt(x, y); if (!p) return say('모델 위를 눌러 주세요.', 1500);
   if (!pend) { pend = p; $('mNote').textContent = '두 번째 점을 누르세요.'; }
@@ -1097,31 +1104,41 @@ function nearest(p, r) {                 // 윤곽선 위의 가장 가까운 �
   return best || p;
 }
 function gTap(x, y) {
+  const now = Date.now(); if (now - (G.tapT || 0) < 320 && Math.hypot(x - G.tapX, y - G.tapY) < 24) { G.tapT = 0; G.pend = null; gRefit(); $('gNote').textContent = '단면 전체가 보이게 맞췄어요.'; return; }
+  G.tapT = now; G.tapX = x; G.tapY = y;
   const b = g2.getBoundingClientRect(), p = nearest([G.cx + (x - b.left - b.width / 2) / G.s, G.cy - (y - b.top - b.height / 2) / G.s], 14 / G.s);
   if (!G.pend) { G.pend = p; $('gNote').textContent = '두 번째 점을 누르세요.'; }
   else { G.marks.push({ a: G.pend, b: p }); $('gNote').textContent = `거리 ${Math.hypot(p[0] - G.pend[0], p[1] - G.pend[1]).toFixed(2)} mm · 두 점을 더 누르면 또 재요.`; G.pend = null; }
   G.redraw = true;
 }
 const gp = new Map(); let glast = null, gdown = null;
+function gWorld(x, y) { const b = g2.getBoundingClientRect(); return [G.cx + (x - b.left - b.width / 2) / G.s, G.cy - (y - b.top - b.height / 2) / G.s]; }
+function gGrab(x, y, r) {               // 누른 자리 가까이의 끝점(화면에서 r px 안)
+  const w = gWorld(x, y); let best = null, bd = (r / G.s) ** 2;
+  for (const m of G.marks) for (const k of ['a', 'b']) { const e = (m[k][0] - w[0]) ** 2 + (m[k][1] - w[1]) ** 2; if (e < bd) { bd = e; best = { m, k }; } }
+  return best; }
 g2.addEventListener('pointerdown', e => { g2.setPointerCapture(e.pointerId); gp.set(e.pointerId, [e.clientX, e.clientY]); glast = null;
-  gdown = gp.size === 1 ? { x: e.clientX, y: e.clientY, t: Date.now(), moved: false, b: e.pointerType === 'mouse' ? e.button : -1 } : null; });      // b: 마우스 단추(왼쪽은 누르기만)
+  gdown = gp.size === 1 ? { x: e.clientX, y: e.clientY, t: Date.now(), moved: false, b: e.pointerType === 'mouse' ? e.button : -1 } : null;
+  if (gdown && gdown.b < 1) gdown.grab = gGrab(e.clientX, e.clientY, e.pointerType === 'mouse' ? 10 : 22); });      // b: 마우스 단추(왼쪽은 누르기만)
 g2.addEventListener('contextmenu', e => e.preventDefault());
 g2.addEventListener('pointermove', e => { if (!gp.has(e.pointerId)) return; const old = gp.get(e.pointerId); gp.set(e.pointerId, [e.clientX, e.clientY]);
   if (gdown && Math.hypot(e.clientX - gdown.x, e.clientY - gdown.y) > 7) gdown.moved = true;
-  if (gp.size === 1 && (!gdown || (gdown.moved && gdown.b !== 0))) { G.cx -= (e.clientX - old[0]) / G.s; G.cy += (e.clientY - old[1]) / G.s; G.redraw = true; }
+  if (gp.size === 1 && gdown && gdown.grab) { if (gdown.moved) { const g = gdown.grab; g.m[g.k] = nearest(gWorld(e.clientX, e.clientY), 14 / G.s);
+      $('gNote').textContent = `거리 ${Math.hypot(g.m.a[0] - g.m.b[0], g.m.a[1] - g.m.b[1]).toFixed(2)} mm · 끝점을 끌어 옮기는 중`; G.redraw = true; } }
+  else if (gp.size === 1 && (!gdown || (gdown.moved && gdown.b !== 0))) { G.cx -= (e.clientX - old[0]) / G.s; G.cy += (e.clientY - old[1]) / G.s; G.redraw = true; }
   else if (gp.size === 2) { const [a, b] = [...gp.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (glast) zoomG(d / glast, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); glast = d; } });
 const gup = e => { if (gp.size === 1 && gdown && gdown.b < 1 && !gdown.moved && Date.now() - gdown.t < 600) gTap(e.clientX, e.clientY); gp.delete(e.pointerId); glast = null; if (!gp.size) gdown = null; };
 g2.addEventListener('pointerup', gup); g2.addEventListener('pointercancel', e => { gp.delete(e.pointerId); glast = null; gdown = null; });
 g2.addEventListener('wheel', e => { e.preventDefault(); zoomG(Math.pow(1.0015, -e.deltaY), e.clientX, e.clientY); }, { passive: false });
 function zoomG(k, x, y) { const b = g2.getBoundingClientRect(), px = x - b.left - b.width / 2, py = y - b.top - b.height / 2;
   const mx = G.cx + px / G.s, my = G.cy - py / G.s; G.s = Math.min(200, Math.max(0.5, G.s * k)); G.cx = mx - px / G.s; G.cy = my + py / G.s; G.redraw = true; }
-function gridOn(on) { grid = on; if (on) { G.fitted = false; secDirty(); } $('gNote').textContent = '모눈 한 칸 1 mm · 윤곽 위 두 점을 누르면 거리 · 한 손가락: 옮기기 · 두 손가락: 확대'; secUI(); dockUI(); }
+function gridOn(on) { grid = on; if (on) { G.fitted = false; secDirty(); } $('gNote').textContent = '모눈 한 칸 1 mm · 윤곽 위 두 점을 누르면 거리 · 끝점을 끌면 자리 옮기기 · 두 번 누르기: 전체 보기'; secUI(); dockUI(); }
 $('gridBtn').onclick = () => gridOn(!grid);
-$('gFit').onclick = () => { G.B = planeBasis(); G.fitted = false; secDirty(); };
+function gRefit() { G.B = planeBasis(); G.fitted = false; secDirty(); }
 $('gClear').onclick = () => { G.marks.length = 0; G.pend = null; G.redraw = true; };
 window.addEventListener('resize', () => { G.redraw = true; });
 
-$('gNote').textContent = '모눈 한 칸 1 mm · 윤곽 위 두 점을 누르면 거리 · 한 손가락: 옮기기 · 두 손가락: 확대';
+$('gNote').textContent = '모눈 한 칸 1 mm · 윤곽 위 두 점을 누르면 거리 · 끝점을 끌면 자리 옮기기 · 두 번 누르기: 전체 보기';
 
 // 전후 비교: 다른 장면 하나를 같은 시점으로 나란히(밀어 보기) 또는 겹쳐 본다
 async function cmpUI() {
@@ -1142,9 +1159,9 @@ async function cmpUI() {
   }
   note('비교할 장면(치료 전·후, 배열 전·후 등)을 골라요. 같은 프로그램에서 같은 좌표로 저장한 파일이어야 잘 겹쳐요.');
   let list = []; try { list = await tx('readonly', st => st.getAll()) || []; } catch (e) { }
-  if (list.length) note('보관함:');
+  btn(row(), '파일에서 고르기', () => { pickFor = 'cmp'; $('pick').click(); });      // 고르는 방법 두 가지를 맨 위에: 파일에서 / 아래 보관함에서
+  if (list.length) note('또는 보관함에서 고르기:');
   for (const it of list.reverse()) btn(row(), it.name, () => loadCmp(new Uint8Array(it.data), it.name));
-  btn(row(), '파일에서 고르기', () => { pickFor = 'cmp'; $('pick').click(); });
   dockUI();
 }
 async function loadCmp(b, name) {
