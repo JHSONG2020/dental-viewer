@@ -670,7 +670,7 @@ $('oAll').onclick = () => { if (!confirm('화면의 객체를 모두 뺄까요?\
 // ---------------------------------------------------------------- 파일과 보관함 (컴퓨터 없이 보기)
 function clearAll() { for (const m of meshes.values()) drop(m); meshes.clear(); local.clear(); scene = { objects: [], views: {} }; ver = -1; sel = null;
   marks.length = 0; strokes.length = 0; redoM.length = 0; redoS.length = 0; pend = null; jawS.x = 0; jawS.play = false; art.orig = null; art.hist = []; art.redo = []; art.pts = null; }
-function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.55</small></h2>
+function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.56</small></h2>
     <ol><li>위의 <b>파일</b> → <b>파일 열기</b>를 눌러요.</li>
     <li>휴대폰에 저장된 <b>STL·PLY·OBJ·dmv</b> 파일을 골라요. 여러 개를 한 번에 골라도 돼요.<br><span class="s">메일 첨부는 먼저 「파일에 저장」해 두세요.</span></li>
     <li>열린 뒤 <b>보관함에 넣기</b>를 고르면, 다음부터 <b>파일 → 보관함</b>에서 인터넷 없이 열려요.</li></ol>
@@ -1470,11 +1470,13 @@ function ptsJaw(up) {                  // 세 점을 누를 스캔: 상악이 �
   const L = mounted(), U = L.find(o => String(o.id) === $('aUp').value), W = L.find(o => o !== U);
   art.both = !!(U && W); art.up = U && W ? up !== false : !!U; art.one = art.up ? U : W; art.pts = []; art.see = [0, 0, 0]; ptsShow(1); artUI(); ptsNote(); }
 function ptsStart() { const L = mounted(); if (!L.length) return; jawS.x = 0; jawS.play = false; setTool('art3'); $('aHandBox').classList.add('hidden'); art.pts = []; ptsJaw(true); }
+function artFront() {                   // 교합기 정면에서 보게 한다(절치점 틀: 둘째 축이 뒤, 셋째 축이 아래). 스캔이 처음에 어느 쪽을 보고 있었든 같다
+  const I = art.meta && art.meta.incisal; if (I) { const r = len(sub(cam.pos, cam.focal)); cam.up = norm([-I[8], -I[9], -I[10]]); cam.pos = add(cam.focal, mul(norm([-I[4], -I[5], -I[6]]), r)); } fit(); }
 function ptsDone(A, B, how) { const I = art.meta.incisal, down = [I[8], I[9], I[10]];
   // 상악의 교합면은 아래(교합판 윗면)를, 하악의 교합면은 위를 보게 놓는다
   const D = mmul(triFrame(B, art.up ? down : mul(down, -1)), rigidInv(triFrame(A, art.see)));
   const e = o => Math.max(...A.map((q, i) => len(sub(xform(D, q), B[o[i]])))), err = Math.min(e([0, 1, 2]), e([0, 2, 1]));
-  const jaw = art.up ? '상악' : '하악'; ptsStop(); artMove(D);
+  const jaw = art.up ? '상악' : '하악'; ptsStop(); artMove(D); artFront();
   say(how ? `${jaw} 스캔의 3점으로 맞췄어요. 누른 점끼리의 차이는 최대 ${err.toFixed(1)} mm예요. 마음에 들지 않으면 「한 단계 되돌리기」를 누르세요.`
     : `${jaw} 스캔의 3점으로 맞췄어요. 정중부를 교합판의 전치 끝 자리${art.up ? '' : '에서 2 mm 뒤'}에, 양쪽 대구치의 가운데를 정중선 위에 놓았어요. 마음에 들지 않으면 「한 단계 되돌리기」를 누르세요.`, 7000); }
 function plateAuto(A) {                // 교합판 쪽 세 점은 정해져 있다: 전치 끝 자리와, 정중선에서 같은 거리만큼 벌어진 양쪽 대구치 자리
@@ -1551,7 +1553,7 @@ $('aGo').onclick = async () => {
     for (const id of j.ids) { jaw.ids.push(ids[id]); jaw.base[ids[id]] = j.base[id]; }
     if (lo) { jaw.ids.push(lo.id); jaw.base[lo.id] = lo.M; }
     scene.jaw = jaw; jawS.x = 0; jawS.play = false;
-    rows(); dockUI(); fit(); dirty = true; pickStale = true; secDirty();
+    rows(); dockUI(); artFront(); dirty = true; pickStale = true; secDirty();
     const why = r.swapped ? ' 모양을 보고 상악·하악을 바꿔 골랐어요.' : r.why ? ` 상악·하악은 ${r.why}로 골랐어요.` : '';
     if (failed) say(failed + ' 스캔을 교합판 근처에 두었어요. 「3점으로 맞추기」나 「손으로 옮기기」로 맞춰 주세요.', 9000);
     else say('교합기에 올렸어요.' + why + (r.notes.length ? ' ' + r.notes.join(' ') : '') + (lo ? ' 하악 운동에서 움직여 보세요.' : ''), 6000);
