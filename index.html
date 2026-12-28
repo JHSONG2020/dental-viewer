@@ -114,7 +114,7 @@ body.consult .objs { display: none !important; }
 /* 자잘한 설명은 ? 단추를 눌렀을 때만 보인다 */
 .panel .tip { display: none; } .panel.tips .tip { display: block; }
 .panel .head .qm { flex: none; width: 30px; min-width: 30px; min-height: 30px; padding: 0; border-radius: 50%; font-weight: 700; color: var(--main); } .panel .head .qm.on { background: var(--main); color: white; border-color: var(--main); }
-.panel .head #jawNum { width: 24px; min-width: 24px; min-height: 24px; font-size: 13px; align-self: flex-start; margin: -2px auto 0 -4px; } #jawSet .lab { flex: none; width: 112px; font-size: 13px; white-space: nowrap; } #jawSet.two .lab { width: 150px; } #jawSet { border-top: 1px solid rgba(110,130,155,.25); margin-top: 6px; padding-top: 6px; }
+#jawSet .lab { flex: none; width: 112px; font-size: 13px; white-space: nowrap; } #jawSet.two .lab { width: 150px; } #jawSet { border-top: 1px solid rgba(110,130,155,.25); margin-top: 6px; padding-top: 6px; }
 .panel .tip b { color: var(--main); } .panel.tips { max-height: 72% !important; } #aFix #aPts, #aFix #aHand { flex: 1; } #p-art:not(.up) .fixtip, #p-art.fixing .fixtip { display: none !important; }
 body.game #aBack, body.game #aPtsUndo { display: none; }      /* 모서리 배치에서는 오른쪽 아래 되돌리기 단추가 대신한다 */
 .nudge { display: grid; grid-template-columns: auto repeat(3, 1fr); gap: 5px 6px; align-items: center; margin: 6px 0; font-size: 13px; }
@@ -668,7 +668,7 @@ $('oAll').onclick = () => { if (!confirm('화면의 객체를 모두 뺄까요?\
 // ---------------------------------------------------------------- 파일과 보관함 (컴퓨터 없이 보기)
 function clearAll() { for (const m of meshes.values()) drop(m); meshes.clear(); local.clear(); scene = { objects: [], views: {} }; ver = -1; sel = null;
   marks.length = 0; strokes.length = 0; redoM.length = 0; redoS.length = 0; pend = null; jawS.x = 0; jawS.play = false; art.orig = null; art.hist = []; art.redo = []; art.pts = null; }
-function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.53</small></h2>
+function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.54</small></h2>
     <ol><li>위의 <b>파일</b> → <b>파일 열기</b>를 눌러요.</li>
     <li>휴대폰에 저장된 <b>STL·PLY·OBJ·dmv</b> 파일을 골라요. 여러 개를 한 번에 골라도 돼요.<br><span class="s">메일 첨부는 먼저 「파일에 저장」해 두세요.</span></li>
     <li>열린 뒤 <b>보관함에 넣기</b>를 고르면, 다음부터 <b>파일 → 보관함</b>에서 인터넷 없이 열려요.</li></ol>
@@ -1634,11 +1634,12 @@ $('remoteCap').onclick = () => post({ capture: 1 }).then(r => r && say('컴퓨�
     if (Math.hypot(x, y) < 27 || Math.hypot(x - kx, y - ky) < 27) tap = [e.clientX, e.clientY]; else { tap = null; move(e); } });
   pad.addEventListener('pointermove', e => { if (e.pointerId !== id) return; if (tap) { if (Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 6) return; tap = null; } move(e); });
   pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
-  // 도구 창이 열려 있으면 창을 피해 놓는다: 좁은 화면은 창 바로 위, 넓은 화면은 창 오른쪽. 교합기 자리를 고치는 동안과 자리가 없을 때만 숨긴다
-  setInterval(() => { if (!scene.jaw || !game) return; let l = '', b = '', away = panel === 'art';
-    if (panel && !away) { const r = $('p-' + panel).getBoundingClientRect();
-      if (r.height) { if (innerWidth >= 760) { l = (r.right + 12) + 'px'; b = 'calc(var(--sb) + 84px)'; away = r.right + 150 > innerWidth; } else { b = (innerHeight - r.top + 8) + 'px'; away = r.top - 142 < 120; } } }
-    if (pad.style.left !== l) pad.style.left = l; if (pad.style.bottom !== b) pad.style.bottom = b; pad.classList.toggle('away', away); }, 200); }
+  // 조종판은 늘 왼쪽 아래에 둔다. 넓은 화면에서는 도구 창을 조종판 위로 올리고, 좁은 화면(휴대폰)에서는 조종판을 창 바로 위에 놓는다. 교합기 자리를 고치는 동안과 자리가 없을 때만 숨긴다
+  setInterval(() => { const on = !!scene.jaw && game, wide = innerWidth >= 760; let b = '', away = panel === 'art';
+    for (const k of PANELS) { const v = on && wide && !away && k === panel ? 'calc(var(--sb) + 152px)' : '', e = $('p-' + k); if (e.style.bottom !== v) e.style.bottom = v; }
+    if (!on) return;
+    if (panel && !away && !wide) { const r = $('p-' + panel).getBoundingClientRect(); if (r.height) { b = (innerHeight - r.top + 8) + 'px'; away = r.top - 142 < 120; } }
+    if (pad.style.left) pad.style.left = ''; if (pad.style.bottom !== b) pad.style.bottom = b; pad.classList.toggle('away', away); }, 200); }
 function undoCtx() { if (document.body.classList.contains('consult')) return null; if (tool === 'draw') return 'draw'; if (tool === 'measure') return 'measure';
   return (panel === 'art' || tool === 'art3') && mounted().length ? 'art' : null; }
 function canUndo(c) { return c === 'draw' ? strokes.length > 0 : c === 'measure' ? !!pend || marks.length > 0 : c === 'art' ? (art.pts && art.pts.length > 0) || art.hist.length > 0 : false; }
