@@ -87,8 +87,13 @@ body.filing .hint, body.filing .dock, body.filing .panel, body.filing .objs, bod
 .offer .r { display: flex; gap: 8px; justify-content: flex-end; }
 .cdock { position: fixed; left: var(--L); right: var(--R); bottom: calc(var(--sb) + 10px); display: none; gap: 8px; overflow-x: auto;
   padding: 8px; border-radius: 16px; background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 2px 14px rgba(20,35,50,.14); scrollbar-width: none; }
-.cdock button { flex: none; min-height: 52px; padding: 8px 14px; font-size: 16px; }
-body.consult .cdock { display: flex; }
+.cdock button { flex: none; width: 62px; min-height: 54px; padding: 4px 2px; font-size: 12px; line-height: 1.15; white-space: normal; word-break: keep-all; }
+.cdock button b { display: block; font-size: 19px; line-height: 1.15; font-weight: 500; } .cdock button.on, .csub button.on { background: var(--main); border-color: var(--main); color: white; }
+body.consult .cdock { display: flex; left: 50%; right: auto; transform: translateX(-50%); max-width: calc(100% - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); gap: 4px; padding: 6px; }
+.csub { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--sb) + 84px); display: none; align-items: center; gap: 6px; padding: 6px 8px; overflow-x: auto; scrollbar-width: none;
+  max-width: calc(100% - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+body.consult .csub.on { display: flex; } .csub button { flex: none; min-height: 40px; padding: 6px 12px; font-size: 14px; } .csub .sw.on { box-shadow: 0 0 0 3px var(--main); background-clip: padding-box; }
+@media (max-width: 430px) { .cdock button { width: 52px; font-size: 11px; } }
 body.consult .bar, body.consult .dock, body.consult .orient, body.consult .panel, body.consult .views { display: none !important; }
 .objs { position: fixed; right: var(--R); bottom: calc(var(--sb) + 70px); width: min(340px, calc(100% - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)));
   max-height: 42%; overflow: auto; padding: 6px 8px; border-radius: 14px; background: rgba(255,255,255,.93); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
@@ -103,7 +108,6 @@ body.consult .bar, body.consult .dock, body.consult .orient, body.consult .panel
 .orow input[type=range] { width: 78px; accent-color: var(--main); }
 .orow button { min-height: 30px; padding: 2px 8px; font-size: 13px; }
 body.consult .objs { display: none !important; }
-@media (max-width: 640px) { body.tooling .objs { display: none; } }
 #p-art.fixing > .r:not(#aFix), #p-art.fixing > #aNote { display: none; }
 .amt input[type=number] { flex: none; width: 50px; min-height: 30px; font-size: 13px; padding: 2px 4px; border: 1px solid rgba(110,130,155,.42); border-radius: 8px; background: rgba(255,255,255,.8); } .amt input[type=range] { min-width: 50px; } .amt span { flex: none; }
 .amt button { flex: none; width: 38px; min-height: 34px; padding: 0; font-size: 18px; font-weight: 600; } .amt input[type=range] { flex: 1; } .panel .r.amt { flex-wrap: nowrap; }
@@ -126,10 +130,10 @@ body.game #aBack, body.game #aPtsUndo { display: none; }      /* 모서리 배�
 body.secgrid .orient { display: none; }
 body.consult .msg { top: calc(env(safe-area-inset-top) + 12px); }
 /* 유리 느낌: 창 뒤의 모델이 흐리게 비쳐 보인다. 창은 작게, 도구 창이 열리면 객체 목록은 접는다 */
-.bar, .dock, .cdock, .views, .panel, .objs { background: linear-gradient(135deg, rgba(255,255,255,.50), rgba(255,255,255,.24));
+.bar, .dock, .cdock, .csub, .views, .panel, .objs { background: linear-gradient(135deg, rgba(255,255,255,.50), rgba(255,255,255,.24));
   backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
   border: 1px solid rgba(255,255,255,.7); box-shadow: 0 6px 22px rgba(20,35,50,.13), inset 0 1px 0 rgba(255,255,255,.85); }
-.bar, .dock, .cdock, .panel, .objs { border-radius: 18px; }
+.bar, .dock, .cdock, .csub, .panel, .objs { border-radius: 18px; }
 button { background: rgba(255,255,255,.66); border-color: rgba(110,130,155,.42); }
 button.on { background: rgba(205,224,244,.9); } button.main { background: var(--main); }
 .panel select { background: rgba(255,255,255,.7); border-color: rgba(110,130,155,.42); }
@@ -139,7 +143,6 @@ button.on { background: rgba(205,224,244,.9); } button.main { background: var(--
 .panel .note { font-size: 12px; color: #2f3b47; } .panel select { min-height: 32px; font-size: 13px; }
 .objs { width: min(300px, calc(100% - 20px - env(safe-area-inset-left) - env(safe-area-inset-right))); }
 .orow { border-top-color: rgba(110,130,155,.25); } .orow .name { font-size: 13px; padding: 4px 0; }
-@media (max-width: 1100px) { body.tooling .objs #rows, body.tooling .objs #oFold { display: none; } }
 #p-art.up .lab, #p-art.up select { font-size: 12px; } #p-art.up #aNote { display: none; }
 /* 모서리 배치(body.game): 가운데는 비우고 네 모서리에 단추를 모은다. 파일 창 맨 아래에서 예전 줄 배치로 되돌릴 수 있다 */
 body.game .bar { background: none; border: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; pointer-events: none; justify-content: flex-start; }
@@ -173,12 +176,12 @@ body.consult .quick, body.filing .quick, body.secgrid .quick { display: none !im
 @media (min-width: 760px) { body.game .quick, body.game .pad { bottom: calc(var(--sb) + 10px); } body.game .dock { max-width: calc(100% - 330px); } }
 @media (orientation: landscape) and (max-height: 520px) { body.game .panel { max-height: calc(100% - 136px - env(safe-area-inset-top)); } }
 body.game .objs { top: calc(env(safe-area-inset-top) + 58px); bottom: auto; z-index: 5; }
-body.game .objs.fold { display: none; }   /* 모서리 배치에서는 접으면 아예 숨기고, 위의 「목록」으로 다시 편다 */
+body.game .objs.fold { width: auto; } body.game .objs.fold #oAll { display: none; } .ohead b { cursor: pointer; }   /* 접어도 머리줄(객체 N개 · 펼치기)은 남아 언제든 다시 편다 */
 .pad { position: fixed; left: var(--L); bottom: calc(var(--sb) + 78px); width: 132px; height: 132px; border-radius: 50%; display: none; touch-action: none;
   user-select: none; -webkit-user-select: none; background: rgba(255,255,255,.46); border: 1px solid rgba(255,255,255,.85); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 4px 14px rgba(20,35,50,.16); }
 body.game .pad { display: block; }
-body.game.tooling .pad, body.consult .pad, body.filing .pad { display: none !important; }
+.pad.away, body.consult .pad, body.filing .pad, body.secgrid .pad { display: none !important; }
 .pad span { position: absolute; font-size: 11px; font-weight: 600; color: #173656; pointer-events: none; }
 .pad .pu { top: 7px; left: 0; right: 0; text-align: center; } .pad .pd { bottom: 7px; left: 0; right: 0; text-align: center; }
 .pad .pl { left: 5px; top: 50%; transform: translateY(-50%); } .pad .pr { right: 5px; top: 50%; transform: translateY(-50%); }
@@ -258,8 +261,9 @@ body.game.tooling .pad, body.consult .pad, body.filing .pad { display: none !imp
   <div class="r" id="remoteViews"></div>
   <div class="r"><button id="remoteCap">컴퓨터 화면 캡처</button></div>
   <div class="note tip">켜 두면 휴대폰에서 돌리고 확대하는 대로 컴퓨터 화면도 같이 움직여요. 캡처는 컴퓨터의 캡처 폴더에 저장돼요.</div></div>
-<div class="pad hidden" id="pad" title="끌면 하악이 움직여요. 손을 떼면 그 자리에 멈추고, 가운데를 누르면 다문 자리로 돌아가요."><span class="pu">전방</span><span class="pd">개구</span><span class="pl">우측방</span><span class="pr">좌측방</span><i></i></div>
+<div class="pad hidden" id="pad" title="끌면 하악이 움직여요. 손을 떼면 그 자리에 멈추고, 가운데나 손잡이를 한 번 누르면 다문 자리로 돌아가요."><span class="pu">전방</span><span class="pd">개구</span><span class="pl">우측방</span><span class="pr">좌측방</span><i></i></div>
 <div class="quick" id="quick"><button id="qUndo" title="방금 한 것을 되돌려요 (Ctrl+Z)"><b>↶</b>되돌리기</button><button id="qRedo" title="되돌린 것을 다시 해요 (Ctrl+Y)"><b>↷</b>다시 하기</button></div>
+<div class="csub" id="csub"></div>
 <div class="cdock" id="cdock"></div>
 <div class="recdot hidden" id="recDot">● 녹화 0:00</div>
 <div class="offer hidden" id="offer"><div class="t" id="offerT"></div><div class="r"><button id="offerNo">닫기</button><button id="offerGo">공유</button><button id="offerSave" class="main">저장</button></div></div>
@@ -618,7 +622,7 @@ function views() {
 }
 function hex(c) { return '#' + c.map(x => Math.round(Math.min(1, Math.max(0, x)) * 255).toString(16).padStart(2, '0')).join(''); }
 function objHead() { const n = scene.objects.filter(o => !o.ghost && !o.art).length + (scene.objects.some(o => o.art) ? 1 : 0); $('ocount').textContent = n ? n + '개' : '';
-  $('oFold').textContent = $('objs').classList.contains('fold') ? '펴기' : '접기'; $('oAll').classList.toggle('hidden', live || !n); }
+  $('oFold').textContent = $('objs').classList.contains('fold') ? '펼치기' : '접기'; $('oAll').classList.toggle('hidden', live || !n); }
 function rows() {
   const box = $('rows'); box.innerHTML = '';
   const parts = scene.objects.filter(o => o.art && !o.ghost);      // 교합기는 부품마다가 아니라 한 줄로 보인다
@@ -658,13 +662,13 @@ function removeObj(o) {
   else if (scene.objects.length === 1) { scene.title = scene.objects[0].name; mode(); }
   rows(); dockUI(); dirty = true; pickStale = true; secDirty();
 }
-$('oFold').onclick = () => { $('objs').classList.toggle('fold'); objHead(); };
+$('oFold').onclick = document.querySelector('.ohead b').onclick = () => { $('objs').classList.toggle('fold'); objHead(); };
 $('oAll').onclick = () => { if (!confirm('화면의 객체를 모두 뺄까요?\n(보관함의 파일은 그대로예요)')) return; clearAll(); scene.title = 'OnDento'; mode(); rows(); showGuide(); secDirty(); };
 
 // ---------------------------------------------------------------- 파일과 보관함 (컴퓨터 없이 보기)
 function clearAll() { for (const m of meshes.values()) drop(m); meshes.clear(); local.clear(); scene = { objects: [], views: {} }; ver = -1; sel = null;
   marks.length = 0; strokes.length = 0; redoM.length = 0; redoS.length = 0; pend = null; jawS.x = 0; jawS.play = false; art.orig = null; art.hist = []; art.redo = []; art.pts = null; }
-function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.52</small></h2>
+function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.53</small></h2>
     <ol><li>위의 <b>파일</b> → <b>파일 열기</b>를 눌러요.</li>
     <li>휴대폰에 저장된 <b>STL·PLY·OBJ·dmv</b> 파일을 골라요. 여러 개를 한 번에 골라도 돼요.<br><span class="s">메일 첨부는 먼저 「파일에 저장」해 두세요.</span></li>
     <li>열린 뒤 <b>보관함에 넣기</b>를 고르면, 다음부터 <b>파일 → 보관함</b>에서 인터넷 없이 열려요.</li></ol>
@@ -966,6 +970,7 @@ function setTool(t) { if (t !== 'art3' && art.pts) ptsStop(); tool = t; if (t !=
 function openPanel(k) {
   closePanels(); for (const p of PANELS) $('p-' + p).classList.toggle('hidden', p !== k); panel = k;
   setTool(k === 'measure' || k === 'draw' ? k : null); document.body.classList.add('tooling');
+  if (innerWidth < 1100 && !$('objs').classList.contains('fold')) { $('objs').classList.add('fold'); objHead(); }      // 좁은 화면에서는 도구를 열 때 목록을 접어 둔다(머리줄의 「펼치기」로 언제든 편다)
   if (k === 'measure') $('mNote').textContent = '모델 위의 두 점을 차례로 눌러 주세요.';
   if (k === 'section') { if (!clip.on) setTool('cut'); secUI(); }
   if (k === 'compare') cmpUI(); if (k === 'jaw') { jawUI(); if (!$('jawSet').classList.contains('hidden')) jawSetUI(); } if (k === 'art') artUI(); if (k === 'remote') remoteUI();
@@ -1613,18 +1618,27 @@ $('remoteOn').onclick = () => { remote = !remote; if (remote) { setFollow(false)
 $('remoteCap').onclick = () => post({ capture: 1 }).then(r => r && say('컴퓨터 화면을 캡처했어요. 컴퓨터의 캡처 폴더에 있어요.', 3500));
 
 // 하악 운동 조종판(모서리 배치): 끄는 방향이 운동, 끈 거리가 움직인 양. 손을 떼면 그 자리에 멈추고, 가운데를 누르면 다문 자리로 돌아간다
-{ const pad = $('pad'); let id = null;
+{ const pad = $('pad'); let id = null, tap = null;
   const knob = (x, y) => { pad.style.setProperty('--kx', x + 'px'); pad.style.setProperty('--ky', y + 'px'); };
-  const move = e => { const b = pad.getBoundingClientRect(), R = b.width / 2 - 25; let x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2;
+  const at = e => { const b = pad.getBoundingClientRect(); return [e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2, b.width / 2 - 25]; };
+  const move = e => { let [x, y, R] = at(e);
     const d = Math.hypot(x, y) || 1, v = Math.min(d, R) / R; x *= v * R / d; y *= v * R / d; knob(x, y);
     if (v < .15) { if (jawS.x) { jawS.x = 0; jawGo(); } return; }
     jawS.play = false; jawS.m = Math.abs(x) > Math.abs(y) ? (x < 0 ? 'right' : 'left') : (y > 0 ? 'open' : 'protrusion'); jawS.x = (v - .15) / .85; jawGo(); };
-  const up = e => { if (e.pointerId !== id) return; id = null; jawUI(); dirty = true; dockUI(); };
+  const home = () => { knob(0, 0); jawS.play = false; jawS.x = 0; jawGo(); };
+  const up = e => { if (e.pointerId !== id) return; id = null; if (tap) { tap = null; home(); } jawUI(); dirty = true; dockUI(); };
   setInterval(() => { if (id === null && (!(jawS.x > 0) || jawS.play)) knob(0, 0); }, 250);      // 다른 곳에서 다문 자리로 돌렸으면 손잡이도 가운데로
-  pad.addEventListener('pointerdown', e => { e.preventDefault(); pad.setPointerCapture(e.pointerId); id = e.pointerId; move(e); });
-  pad.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
-  pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up); }
-// 오른쪽 아래 되돌리기·다시 하기: 지금 쓰는 기능(마크업, 거리 측정, 교합기 자리 고치기)에 맞춰 한 단계씩
+  // 가운데나 손잡이를 끌지 않고 누르기만 하면 다문 자리로 돌아간다. 끌면 그 자리부터 움직인다
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); pad.setPointerCapture(e.pointerId); id = e.pointerId; const [x, y] = at(e);
+    const kx = parseFloat(pad.style.getPropertyValue('--kx')) || 0, ky = parseFloat(pad.style.getPropertyValue('--ky')) || 0;
+    if (Math.hypot(x, y) < 27 || Math.hypot(x - kx, y - ky) < 27) tap = [e.clientX, e.clientY]; else { tap = null; move(e); } });
+  pad.addEventListener('pointermove', e => { if (e.pointerId !== id) return; if (tap) { if (Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 6) return; tap = null; } move(e); });
+  pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
+  // 도구 창이 열려 있으면 창을 피해 놓는다: 좁은 화면은 창 바로 위, 넓은 화면은 창 오른쪽. 교합기 자리를 고치는 동안과 자리가 없을 때만 숨긴다
+  setInterval(() => { if (!scene.jaw || !game) return; let l = '', b = '', away = panel === 'art';
+    if (panel && !away) { const r = $('p-' + panel).getBoundingClientRect();
+      if (r.height) { if (innerWidth >= 760) { l = (r.right + 12) + 'px'; b = 'calc(var(--sb) + 84px)'; away = r.right + 150 > innerWidth; } else { b = (innerHeight - r.top + 8) + 'px'; away = r.top - 142 < 120; } } }
+    if (pad.style.left !== l) pad.style.left = l; if (pad.style.bottom !== b) pad.style.bottom = b; pad.classList.toggle('away', away); }, 200); }
 function undoCtx() { if (document.body.classList.contains('consult')) return null; if (tool === 'draw') return 'draw'; if (tool === 'measure') return 'measure';
   return (panel === 'art' || tool === 'art3') && mounted().length ? 'art' : null; }
 function canUndo(c) { return c === 'draw' ? strokes.length > 0 : c === 'measure' ? !!pend || marks.length > 0 : c === 'art' ? (art.pts && art.pts.length > 0) || art.hist.length > 0 : false; }
@@ -1651,25 +1665,32 @@ $('layoutBtn').onclick = () => { setLayout(!game, true); say(game ? '새 배치�
 function setSpin(on) { spin = on; const b = $('cSpin'); if (b) b.classList.toggle('on', on); dirty = true; }
 function consult(on) {
   document.body.classList.toggle('consult', on); closePanels(); if (panel) closePanel();
-  if (on) { buildCdock(); say('상담 모드예요. 끝내려면 왼쪽 끝 「끝내기」를 누르세요.', 3000); } else { setSpin(false); setTool(null); }
+  cSub = null; if (on) { buildCdock(); say('상담 모드예요. 끝내려면 왼쪽 끝 「끝내기」를 누르세요.', 3000); } else { setSpin(false); setTool(null); }
   dirty = true;
 }
-let cJawOn = false;
+// 아래 줄은 큰 단추(끝내기·시점·돌리기·마크업·하악 운동·전후 비교·녹화), 그 위의 작은 줄은 고른 단추의 세부(시점 방향, 펜 색, 운동 종류)
+let cSub = null;
 function buildCdock() {
-  const d = $('cdock'), sx = d.scrollLeft; d.innerHTML = '';
-  const add = (t, f, id) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; if (id) b.id = id; d.appendChild(b); return b; };
-  add('끝내기', () => consult(false)).classList.add('main');
-  add('앞', () => lookFrom('Front')); add('오른쪽', () => lookFrom('Right')); add('왼쪽', () => lookFrom('Left'));
-  add('위', () => lookFrom('Top')); add('아래', () => lookFrom('Bottom'));
-  add('천천히 돌리기', () => setSpin(!spin), 'cSpin');
-  add('마크업', () => { setTool(tool === 'draw' ? null : 'draw'); $('cDraw').classList.toggle('on', tool === 'draw'); }, 'cDraw');
-  add('지우기', () => { strokes.length = 0; marks.length = 0; redoM.length = 0; redoS.length = 0; pend = null; dirty = true; });
-  if (scene.jaw) { add('하악 운동', () => { cJawOn = !cJawOn; if (!cJawOn) { jawS.play = false; jawS.x = 0; dirty = true; } buildCdock(); }, 'cJaw').classList.toggle('on', cJawOn);
-    if (cJawOn) for (const [m, t] of [['open', '개구'], ['protrusion', '전방'], ['left', '좌측방'], ['right', '우측방']])      // 누르면 그 운동을 되풀이하고, 다시 누르면 멈춘다
-      add(t, () => { const same = jawS.play && jawS.m === m; jawS.m = m; jawS.play = !same; jawS.t0 = performance.now(); if (same) jawS.x = 0; jawGo(); buildCdock(); }).classList.toggle('on', jawS.play && jawS.m === m); }
-  if (cmp) add('전후 비교', () => { cmpOn = !cmpOn; dirty = true; $('cCmp').classList.toggle('on', cmpOn); }, 'cCmp').classList.toggle('on', cmpOn);
-  add('녹화', () => rec ? stopRec() : startRec(), 'cRec').classList.toggle('on', !!rec);
-  $('cSpin').classList.toggle('on', spin); $('cDraw').classList.toggle('on', tool === 'draw'); d.scrollLeft = sx;
+  const d = $('cdock'), u = $('csub'), sx = d.scrollLeft; d.innerHTML = ''; u.innerHTML = '';
+  if (cSub === 'jaw' && !scene.jaw) cSub = null; if (cSub === 'draw' && tool !== 'draw') cSub = null;
+  const add = (ic, t, f, id, on) => { const b = document.createElement('button'); b.innerHTML = '<b>' + ic + '</b>' + t; b.onclick = f; if (id) b.id = id; b.classList.toggle('on', !!on); d.appendChild(b); return b; };
+  const sub = (t, f, on) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; b.classList.toggle('on', !!on); u.appendChild(b); return b; };
+  const pick = k => { if (cSub === 'draw' && k !== 'draw') setTool(null); cSub = cSub === k ? null : k; buildCdock(); };
+  add('✕', '끝내기', () => consult(false)).classList.add('main');
+  add('◫', '시점', () => pick('view'), 'cView', cSub === 'view');
+  add('⟳', '돌리기', () => setSpin(!spin), 'cSpin', spin);
+  add('✎', '마크업', () => { if (tool === 'draw') { setTool(null); cSub = null; } else { setTool('draw'); cSub = 'draw'; } buildCdock(); }, 'cDraw', tool === 'draw');
+  if (scene.jaw) add('⇅', '하악 운동', () => { if (cSub === 'jaw') { jawS.play = false; jawS.x = 0; jawGo(); } pick('jaw'); }, 'cJaw', cSub === 'jaw' || jawS.play || jawS.x > 0);
+  if (cmp) add('◐', '전후 비교', () => { cmpOn = !cmpOn; dirty = true; buildCdock(); }, 'cCmp', cmpOn);
+  add('●', '녹화', () => rec ? stopRec() : startRec(), 'cRec', !!rec);
+  if (cSub === 'view') for (const [k, t] of [['Front', '앞'], ['Right', '오른쪽'], ['Left', '왼쪽'], ['Top', '위'], ['Bottom', '아래']]) sub(t, () => lookFrom(k));
+  if (cSub === 'draw') { for (const c of PENS) { const b = sub('', () => { pen = c; penUI(); buildCdock(); }, c === pen); b.className = 'sw' + (c === pen ? ' on' : ''); b.style.background = c; b.title = '펜 색'; }
+    sub('되돌리기', () => { if (strokes.length) redoS.push(strokes.pop()); dirty = true; });
+    sub('모두 지우기', () => { strokes.length = 0; marks.length = 0; redoM.length = 0; redoS.length = 0; pend = null; dirty = true; }); }
+  if (cSub === 'jaw') { for (const [m, t] of [['open', '개구'], ['protrusion', '전방'], ['left', '좌측방'], ['right', '우측방']])      // 누르면 그 운동을 되풀이하고, 다시 누르면 멈춘다
+      sub(t, () => { const same = jawS.play && jawS.m === m; jawS.m = m; jawS.play = !same; jawS.t0 = performance.now(); if (same) jawS.x = 0; jawGo(); buildCdock(); }, jawS.play && jawS.m === m);
+    sub('다문 자리로', () => { jawS.play = false; jawS.x = 0; jawGo(); buildCdock(); }); }
+  u.classList.toggle('on', !!u.childElementCount); d.scrollLeft = sx;
 }
 $('consultBtn').onclick = () => consult(true);
 
