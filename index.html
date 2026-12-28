@@ -176,7 +176,9 @@ body.consult .quick, body.filing .quick, body.secgrid .quick { display: none !im
 @media (min-width: 760px) { body.game .quick, body.game .pad { bottom: calc(var(--sb) + 10px); } body.game .dock { max-width: calc(100% - 330px); } }
 @media (orientation: landscape) and (max-height: 520px) { body.game .panel { max-height: calc(100% - 136px - env(safe-area-inset-top)); } }
 body.game .objs { top: calc(env(safe-area-inset-top) + 58px); bottom: auto; z-index: 5; }
-body.game .views { z-index: 6; } .msg { z-index: 30; width: max-content; }      /* 접은 목록의 머리줄이 시점 단추와 안내 문구를 덮지 않게 */
+body.game .views, body.game #p-section.grid { z-index: 6; } .msg { z-index: 30; width: max-content; pointer-events: none; }
+/* 가로로 눕힌 휴대폰: 도구 창을 오른쪽에 좁게 두어, 왼쪽 아래 조종판과 겹치지 않고 가운데 모델이 보이게 한다 */
+@media (orientation: landscape) and (max-height: 520px) { body.game .panel:not(.grid) { left: auto; right: var(--R); width: min(340px, 44%); } body.game.tooling:not(.secgrid) .objs { right: calc(var(--R) + min(340px, 44%) + 8px); } }      /* 접은 목록의 머리줄이 시점 단추와 안내 문구를 덮지 않게 */
 body:has(.hint.guide:not(.hidden)) .orient { visibility: hidden; }      /* 첫 화면에서는 안내 상자와 겹치는 시점 상자·좌표축을 감춘다 */
 body.game .objs.fold { width: auto; } body.game .objs.fold #oAll { display: none; } .ohead b { cursor: pointer; }   /* 접어도 머리줄(객체 N개 · 펼치기)은 남아 언제든 다시 편다 */
 .pad { position: fixed; left: var(--L); bottom: calc(var(--sb) + 78px); width: 132px; height: 132px; border-radius: 50%; display: none; touch-action: none;
@@ -670,7 +672,7 @@ $('oAll').onclick = () => { if (!confirm('화면의 객체를 모두 뺄까요?\
 // ---------------------------------------------------------------- 파일과 보관함 (컴퓨터 없이 보기)
 function clearAll() { for (const m of meshes.values()) drop(m); meshes.clear(); local.clear(); scene = { objects: [], views: {} }; ver = -1; sel = null;
   marks.length = 0; strokes.length = 0; redoM.length = 0; redoS.length = 0; pend = null; jawS.x = 0; jawS.play = false; art.orig = null; art.hist = []; art.redo = []; art.pts = null; }
-function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.56</small></h2>
+function showGuide() { const h = $('hint'); h.classList.add('guide'); h.classList.remove('hidden'); h.style.whiteSpace = ''; h.innerHTML = `<h2>OnDento <small style="font-weight:400;font-size:12px;color:var(--sub)">0.9.57</small></h2>
     <ol><li>위의 <b>파일</b> → <b>파일 열기</b>를 눌러요.</li>
     <li>휴대폰에 저장된 <b>STL·PLY·OBJ·dmv</b> 파일을 골라요. 여러 개를 한 번에 골라도 돼요.<br><span class="s">메일 첨부는 먼저 「파일에 저장」해 두세요.</span></li>
     <li>열린 뒤 <b>보관함에 넣기</b>를 고르면, 다음부터 <b>파일 → 보관함</b>에서 인터넷 없이 열려요.</li></ol>
@@ -1648,10 +1650,10 @@ $('remoteCap').onclick = () => post({ capture: 1 }).then(r => r && say('컴퓨�
   pad.addEventListener('pointermove', e => { if (e.pointerId !== id) return; if (tap) { if (Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 6) return; tap = null; } move(e); });
   pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
   // 조종판은 늘 왼쪽 아래에 둔다. 넓은 화면에서는 도구 창을 조종판 위로 올리고, 좁은 화면(휴대폰)에서는 조종판을 창 바로 위에 놓는다. 교합기 자리를 고치는 동안과 자리가 없을 때만 숨긴다
-  setInterval(() => { const on = !!scene.jaw && game, wide = innerWidth >= 760; let b = '', away = panel === 'art';
+  setInterval(() => { const on = !!scene.jaw && game, flat = innerWidth > innerHeight && innerHeight <= 520, wide = innerWidth >= 760 && !flat; let b = '', away = panel === 'art';
     for (const k of PANELS) { const v = on && wide && !away && k === panel ? 'calc(var(--sb) + 152px)' : '', e = $('p-' + k); if (e.style.bottom !== v) e.style.bottom = v; }
     if (!on) return;
-    if (panel && !away && !wide) { const r = $('p-' + panel).getBoundingClientRect(); if (r.height) { b = (innerHeight - r.top + 8) + 'px'; away = r.top - 142 < 120; } }
+    if (panel && !away && !wide && !flat) { const r = $('p-' + panel).getBoundingClientRect(); if (r.height) { b = (innerHeight - r.top + 8) + 'px'; away = r.top - 142 < 120; } }
     if (pad.style.left) pad.style.left = ''; if (pad.style.bottom !== b) pad.style.bottom = b; pad.classList.toggle('away', away); }, 200); }
 function undoCtx() { if (document.body.classList.contains('consult')) return null; if (tool === 'draw') return 'draw'; if (tool === 'measure') return 'measure';
   return (panel === 'art' || tool === 'art3') && mounted().length ? 'art' : null; }
